@@ -20,14 +20,15 @@ the site unlocked, and only for a configurable window.
     Strategies are abstracted behind a `LeetCodeVerifier` interface (a `ManualVerifier` exists
     for offline development only).
   - *Quiz*: 5 questions, 4+ correct to pass. Trivia and vocabulary questions are
-    **AI-generated when possible** so there's nothing to memorize, via a `QuestionSource` chain:
-    Chrome's built-in on-device AI (Gemini Nano — free, private, zero-config) → Gemini API (if a
-    key is set in settings) → static built-in banks as the always-works fallback. Batches are
-    pre-generated and cached (`fg:quizCache`) so the gate page never waits on a model; the gate
-    warms the cache and triggers the on-device model download on load. Math stays procedurally
-    generated (verifiable by construction) and custom JSON banks are user-authored — neither
-    touches AI. Model output is validated and choices are re-shuffled locally to remove
-    positional bias. A quiz earns a shorter unlock than a real problem.
+    **AI-generated when a Gemini API key is set** (Settings → AI question generation) so there's
+    nothing to memorize, with the static built-in banks as the always-works fallback — all behind
+    a pluggable `QuestionSource` chain. The model id is discovered from the key's ListModels
+    (free-tier-friendly flash-lite preferred, self-heals if Google retires an id). Batches are
+    pre-generated and cached (`fg:quizCache`) so the gate page never waits on a model and API
+    quota is conserved; generation is deadline-bounded so a slow model can't stall the gate.
+    Math stays procedurally generated (verifiable by construction) and custom JSON banks are
+    user-authored — neither touches AI. Model output is validated and choices are re-shuffled
+    locally to remove positional bias. A quiz earns a shorter unlock than a real problem.
 - **Cooldown mode**: configurable 15 min – 2 h (+ custom). The countdown is a persisted absolute
   timestamp, so it survives refreshes, new tabs, extension reloads, browser restarts and reboots.
   Re-choosing "wait" never restarts a running cooldown.

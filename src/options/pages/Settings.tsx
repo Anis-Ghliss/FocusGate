@@ -4,9 +4,8 @@ import { useSettings } from '@/hooks/useChromeData'
 import { setSettings } from '@/storage'
 import { normalizePattern } from '@/core/matcher'
 import { parseCustomBank } from '@/providers/quiz/questions'
-import { BuiltinAISource, diagnoseChain, sourceChain } from '@/providers/quiz/sources'
+import { diagnoseChain, sourceChain } from '@/providers/quiz/sources'
 import type { SourceDiagnostic } from '@/providers/quiz/sources'
-import type { BuiltinAvailability } from '@/providers/quiz/sources/builtin'
 import type { CapturedError } from '@/lib/errorReporter'
 import { clearCapturedErrors, getCapturedErrors } from '@/lib/errorReporter'
 
@@ -239,13 +238,13 @@ export function SettingsPage() {
 
       <Section title="AI question generation">
         <p className="mb-4 text-sm text-zinc-500">
-          Trivia and vocabulary quizzes use fresh AI-generated questions when possible, so
-          there&rsquo;s nothing to memorize. Fallback order: on-device AI → Gemini API → built-in
-          question banks. Math is always generated locally.
+          Trivia and vocabulary quizzes use fresh Gemini-generated questions when an API key is
+          set, so there&rsquo;s nothing to memorize; without one, the built-in question banks are
+          used. Math is always generated locally. A free-tier key works — the cheapest flash-lite
+          model is selected automatically and batches are cached to conserve quota.
         </p>
-        <OnDeviceStatus />
         <div className="mt-4">
-          <span className="label">Gemini API key (optional, stored locally)</span>
+          <span className="label">Gemini API key (stored locally)</span>
           <input
             type="password"
             className="input"
@@ -326,7 +325,7 @@ export function SettingsPage() {
   )
 }
 
-const SOURCE_NAMES: Record<string, string> = { 'builtin-ai': 'On-device AI', gemini: 'Gemini API' }
+const SOURCE_NAMES: Record<string, string> = { gemini: 'Gemini API' }
 
 function AITester({ settings }: { settings: Settings }) {
   const [running, setRunning] = useState(false)
@@ -365,8 +364,7 @@ function AITester({ settings }: { settings: Settings }) {
       </button>
       {testing && (
         <p className="mt-3 animate-pulse text-sm text-zinc-500">
-          Testing {names[testing] ?? testing}… (a freshly downloaded on-device model can take up to
-          45s on its first run)
+          Testing {names[testing] ?? testing}…
         </p>
       )}
       {results && (
@@ -420,65 +418,6 @@ function RecentErrors() {
       >
         Clear
       </button>
-    </div>
-  )
-}
-
-function OnDeviceStatus() {
-  const [status, setStatus] = useState<'checking' | BuiltinAvailability>('checking')
-  const [downloadError, setDownloadError] = useState<string | null>(null)
-  const source = useRef(new BuiltinAISource()).current
-
-  const refresh = () => void source.availabilityState().then(setStatus)
-  useEffect(() => {
-    refresh()
-    const id = setInterval(refresh, 5000) // picks up download progress → available
-    return () => clearInterval(id)
-  }, [])
-
-  const startDownload = async () => {
-    setDownloadError(null)
-    try {
-      setStatus('downloading')
-      await source.requestDownload()
-      refresh()
-    } catch (err) {
-      setDownloadError(err instanceof Error ? err.message : String(err))
-      refresh()
-    }
-  }
-
-  const dot = {
-    checking: 'bg-zinc-500',
-    available: 'bg-accent',
-    downloadable: 'bg-amber-400',
-    downloading: 'bg-amber-400 animate-pulse',
-    unavailable: 'bg-red-400',
-    unsupported: 'bg-red-400',
-  }[status]
-  const text = {
-    checking: 'Checking on-device AI…',
-    available: 'On-device AI (Gemini Nano) is ready.',
-    downloadable:
-      'On-device AI is supported, but the model (~2 GB, one time) hasn’t been downloaded yet.',
-    downloading: 'On-device model is downloading — this can take a few minutes.',
-    unavailable: 'On-device AI reports unavailable (device requirements not met).',
-    unsupported:
-      'This browser has no Prompt API (needs Chrome 138+). A Gemini API key or the built-in banks will be used.',
-  }[status]
-
-  return (
-    <div>
-      <p className="flex items-center gap-2 text-sm text-zinc-300">
-        <span className={`h-2 w-2 rounded-full ${dot}`} />
-        {text}
-      </p>
-      {status === 'downloadable' && (
-        <button className="btn-secondary mt-3" onClick={() => void startDownload()}>
-          Download on-device model
-        </button>
-      )}
-      {downloadError && <p className="mt-2 text-sm text-red-400">{downloadError}</p>}
     </div>
   )
 }

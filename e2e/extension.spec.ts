@@ -40,20 +40,37 @@ test.beforeAll(async () => {
     args: [`--disable-extensions-except=${distPath}`, `--load-extension=${distPath}`],
   })
 
-  // Fake Chrome's Prompt API so the AI question path is exercised end-to-end
-  // even though the test browser has no Gemini Nano.
+  // Shim fetch for the Gemini API so the AI question path is exercised
+  // end-to-end without network or a real key.
   await context.addInitScript(() => {
     const questions = Array.from({ length: 5 }, (_, i) => ({
       prompt: `AI question ${i + 1}?`,
       choices: ['alpha', 'beta', 'gamma', 'delta'],
       answer: 1,
     }))
-    ;(globalThis as Record<string, unknown>).LanguageModel = {
-      availability: async () => 'available',
-      create: async () => ({
-        prompt: async () => JSON.stringify(questions),
-        destroy: () => {},
-      }),
+    const realFetch = globalThis.fetch.bind(globalThis)
+    globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (!url.includes('generativelanguage.googleapis.com')) return realFetch(input, init)
+      if (url.includes('/models?')) {
+        return new Response(
+          JSON.stringify({
+            models: [
+              {
+                name: 'models/gemini-2.5-flash-lite',
+                supportedGenerationMethods: ['generateContent'],
+              },
+            ],
+          }),
+          { status: 200 },
+        )
+      }
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: JSON.stringify(questions) }] } }],
+        }),
+        { status: 200 },
+      )
     }
   })
 
@@ -69,6 +86,8 @@ test.beforeAll(async () => {
         cooldownMinutes: 90,
         unlockMinutes: 30,
         emergency: { enabled: true, perDay: 1 },
+        quiz: { topic: 'trivia', customBank: '' },
+        ai: { geminiApiKey: 'e2e-test-key' },
         notifications: false,
         theme: 'dark',
       },
@@ -160,7 +179,7 @@ test('emergency unlock grants access and expires the daily budget', async () => 
   await page.close()
 })
 
-test('quiz questions come from the (faked) on-device AI', async () => {
+test('quiz questions come from the (faked) Gemini API', async () => {
   // Clear the unlock left by the emergency test.
   const id = await extensionId()
   const page = await context.newPage()

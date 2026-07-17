@@ -2,11 +2,11 @@ import type { Difficulty, Settings } from '@/types'
 import type { QuizQuestion } from './questions'
 import { buildQuiz, parseCustomBank } from './questions'
 import { cachedBatches, popCached, pushCached } from './cache'
-import { BuiltinAISource, generateFromChain, sourceChain } from './sources'
+import { generateFromChain, sourceChain } from './sources'
 
 export interface ObtainedQuestions {
   questions: QuizQuestion[]
-  /** Where the questions came from: procedural | custom | ai-cached | builtin-ai | gemini | static */
+  /** Where the questions came from: procedural | custom | ai-cached | gemini | static */
   origin: string
 }
 
@@ -75,10 +75,9 @@ export async function refillCache(
 }
 
 /**
- * Called when the gate page loads: triggers the on-device model download if
- * needed and pre-generates a batch so a quiz starts instantly if chosen.
+ * Called when the gate page loads: pre-generates a batch (also conserving
+ * API quota via the cache) so a quiz starts instantly if chosen.
  */
 export function warmQuiz(settings: Settings, difficulty: Difficulty, count: number): void {
-  void new BuiltinAISource().warm()
   void refillCache(settings, difficulty, count)
 }

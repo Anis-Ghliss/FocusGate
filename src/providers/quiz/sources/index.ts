@@ -2,24 +2,22 @@ import type { Settings } from '@/types'
 import { withTimeout } from '@/core/async'
 import type { QuizQuestion } from '../questions'
 import type { GenerateRequest, QuestionSource } from './types'
-import { BuiltinAISource } from './builtin'
 import { GeminiCloudSource } from './gemini'
 
 /** Per-source generation deadline: a slow model must not hold the gate hostage. */
-const TIMEOUT_MS: Record<string, number> = { 'builtin-ai': 45_000, gemini: 20_000 }
+const TIMEOUT_MS: Record<string, number> = { gemini: 20_000 }
 
 const timedGenerate = (source: QuestionSource, req: GenerateRequest) =>
   withTimeout(source.generate(req), TIMEOUT_MS[source.id] ?? 30_000, `${source.id} generation`)
 
 export type { GenerateRequest, QuestionSource } from './types'
 export { buildPrompt } from './types'
-export { BuiltinAISource } from './builtin'
 export { GeminiCloudSource } from './gemini'
 export { parseModelOutput, shuffleChoices } from './parse'
 
 /** AI sources in preference order. Static banks are the caller's fallback. */
 export function sourceChain(settings: Settings): QuestionSource[] {
-  return [new BuiltinAISource(), new GeminiCloudSource(settings.ai.geminiApiKey)]
+  return [new GeminiCloudSource(settings.ai.geminiApiKey)]
 }
 
 export interface GeneratedBatch {
@@ -49,9 +47,7 @@ export async function diagnoseChain(
     onProgress?.([...out], source.id)
     try {
       if (!(await source.available())) {
-        const state =
-          source instanceof BuiltinAISource ? await source.availabilityState() : 'not configured'
-        out.push({ id: source.id, status: 'skipped', detail: state })
+        out.push({ id: source.id, status: 'skipped', detail: 'not configured (no API key)' })
         continue
       }
       const t0 = Date.now()
