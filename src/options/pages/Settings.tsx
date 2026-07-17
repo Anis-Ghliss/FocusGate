@@ -7,6 +7,8 @@ import { parseCustomBank } from '@/providers/quiz/questions'
 import { BuiltinAISource, diagnoseChain, sourceChain } from '@/providers/quiz/sources'
 import type { SourceDiagnostic } from '@/providers/quiz/sources'
 import type { BuiltinAvailability } from '@/providers/quiz/sources/builtin'
+import type { CapturedError } from '@/lib/errorReporter'
+import { clearCapturedErrors, getCapturedErrors } from '@/lib/errorReporter'
 
 const CATEGORIES: Category[] = ['arrays', 'dp', 'graphs', 'trees', 'strings', 'random']
 const COOLDOWNS = [15, 30, 60, 90, 120]
@@ -283,6 +285,10 @@ export function SettingsPage() {
         )}
       </Section>
 
+      <Section title="Diagnostics">
+        <RecentErrors />
+      </Section>
+
       <Section title="General">
         <div className="space-y-3">
           <Toggle
@@ -320,8 +326,11 @@ export function SettingsPage() {
   )
 }
 
+const SOURCE_NAMES: Record<string, string> = { 'builtin-ai': 'On-device AI', gemini: 'Gemini API' }
+
 function AITester({ settings }: { settings: Settings }) {
   const [running, setRunning] = useState(false)
+  const [testing, setTesting] = useState<string | null>(null)
   const [results, setResults] = useState<SourceDiagnostic[] | null>(null)
 
   const run = async () => {
@@ -331,26 +340,35 @@ function AITester({ settings }: { settings: Settings }) {
       const topic = settings.quiz.topic === 'custom' || settings.quiz.topic === 'math'
         ? 'trivia'
         : settings.quiz.topic
-      setResults(
-        await diagnoseChain(
-          { topic, difficulty: settings.challenge.difficulty, count: 5 },
-          sourceChain(settings),
-        ),
+      await diagnoseChain(
+        { topic, difficulty: settings.challenge.difficulty, count: 5 },
+        sourceChain(settings),
+        (partial, current) => {
+          setResults(partial)
+          setTesting(current)
+        },
       )
     } finally {
       setRunning(false)
+      setTesting(null)
     }
   }
 
   const icon = { ok: '✓', skipped: '–', failed: '✕' }
   const color = { ok: 'text-accent', skipped: 'text-zinc-500', failed: 'text-red-400' }
-  const names: Record<string, string> = { 'builtin-ai': 'On-device AI', gemini: 'Gemini API' }
+  const names = SOURCE_NAMES
 
   return (
     <div className="mt-5 border-t border-line pt-4">
       <button className="btn-secondary" onClick={() => void run()} disabled={running}>
-        {running ? 'Testing… (can take ~30s)' : 'Test AI generation'}
+        {running ? 'Testing…' : 'Test AI generation'}
       </button>
+      {testing && (
+        <p className="mt-3 animate-pulse text-sm text-zinc-500">
+          Testing {names[testing] ?? testing}… (a freshly downloaded on-device model can take up to
+          45s on its first run)
+        </p>
+      )}
       {results && (
         <ul className="mt-3 space-y-2 text-sm">
           {results.map((r) => (
@@ -361,13 +379,47 @@ function AITester({ settings }: { settings: Settings }) {
               {r.sample && <p className="ml-6 mt-1 text-xs text-zinc-600">e.g. “{r.sample}”</p>}
             </li>
           ))}
-          {results.every((r) => r.status !== 'ok') && (
+          {!running && results.every((r) => r.status !== 'ok') && (
             <li className="text-xs text-amber-400">
               No AI source is working — quizzes will use the built-in question banks.
             </li>
           )}
         </ul>
       )}
+    </div>
+  )
+}
+
+function RecentErrors() {
+  const [errors, setErrors] = useState<CapturedError[]>([])
+  useEffect(() => {
+    void getCapturedErrors().then(setErrors)
+  }, [])
+
+  if (errors.length === 0) {
+    return <p className="text-sm text-zinc-500">No errors captured from extension pages. 🎉</p>
+  }
+  return (
+    <div>
+      <p className="mb-3 text-sm text-zinc-500">
+        Recent errors from extension pages (newest first) — paste these when reporting a problem:
+      </p>
+      <ul className="space-y-2">
+        {errors.map((e, i) => (
+          <li key={i} className="rounded-lg bg-surface p-3 font-mono text-xs text-red-300">
+            <span className="text-zinc-500">
+              {new Date(e.at).toLocaleString()} · {e.page} ·{' '}
+            </span>
+            {e.message}
+          </li>
+        ))}
+      </ul>
+      <button
+        className="btn-ghost mt-3 px-2 py-1 text-xs"
+        onClick={() => void clearCapturedErrors().then(() => setErrors([]))}
+      >
+        Clear
+      </button>
     </div>
   )
 }

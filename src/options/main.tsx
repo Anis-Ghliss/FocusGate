@@ -4,7 +4,10 @@ import { HashRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { Dashboard } from './pages/Dashboard'
 import { SettingsPage } from './pages/Settings'
 import { useSettings, useTheme } from '@/hooks/useChromeData'
+import { installErrorReporter } from '@/lib/errorReporter'
 import '@/styles/global.css'
+
+installErrorReporter('options')
 
 function Shell() {
   const { value: settings } = useSettings()

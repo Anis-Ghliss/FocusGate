@@ -1,8 +1,15 @@
 import type { Settings } from '@/types'
+import { withTimeout } from '@/core/async'
 import type { QuizQuestion } from '../questions'
 import type { GenerateRequest, QuestionSource } from './types'
 import { BuiltinAISource } from './builtin'
 import { GeminiCloudSource } from './gemini'
+
+/** Per-source generation deadline: a slow model must not hold the gate hostage. */
+const TIMEOUT_MS: Record<string, number> = { 'builtin-ai': 45_000, gemini: 20_000 }
+
+const timedGenerate = (source: QuestionSource, req: GenerateRequest) =>
+  withTimeout(source.generate(req), TIMEOUT_MS[source.id] ?? 30_000, `${source.id} generation`)
 
 export type { GenerateRequest, QuestionSource } from './types'
 export { buildPrompt } from './types'
@@ -35,9 +42,11 @@ export interface SourceDiagnostic {
 export async function diagnoseChain(
   req: GenerateRequest,
   sources: QuestionSource[],
+  onProgress?: (partial: SourceDiagnostic[], testing: string | null) => void,
 ): Promise<SourceDiagnostic[]> {
   const out: SourceDiagnostic[] = []
   for (const source of sources) {
+    onProgress?.([...out], source.id)
     try {
       if (!(await source.available())) {
         const state =
@@ -46,7 +55,7 @@ export async function diagnoseChain(
         continue
       }
       const t0 = Date.now()
-      const questions = await source.generate(req)
+      const questions = await timedGenerate(source, req)
       out.push({
         id: source.id,
         status: 'ok',
@@ -57,6 +66,7 @@ export async function diagnoseChain(
       out.push({ id: source.id, status: 'failed', detail: String(err) })
     }
   }
+  onProgress?.([...out], null)
   return out
 }
 
@@ -71,7 +81,7 @@ export async function generateFromChain(
         console.info(`[FocusGate] quiz source "${source.id}" skipped: not available`)
         continue
       }
-      return { questions: await source.generate(req), sourceId: source.id }
+      return { questions: await timedGenerate(source, req), sourceId: source.id }
     } catch (err) {
       // Fall through to the next source, but leave a trace so "AI isn't
       // working" is diagnosable from the page console.
