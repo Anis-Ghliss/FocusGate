@@ -103,7 +103,7 @@ export function SettingsPage() {
           <div>
             <span className="label">Preferred challenge</span>
             <select
-              className="input"
+              className="select"
               value={settings.challenge.providerId}
               onChange={(e) =>
                 save({ challenge: { ...settings.challenge, providerId: e.target.value } })
@@ -116,7 +116,7 @@ export function SettingsPage() {
           <div>
             <span className="label">Difficulty</span>
             <select
-              className="input"
+              className="select"
               value={settings.challenge.difficulty}
               onChange={(e) =>
                 save({
@@ -170,7 +170,7 @@ export function SettingsPage() {
           <div>
             <span className="label">Cooldown (the &ldquo;I&rsquo;ll wait&rdquo; option)</span>
             <select
-              className="input"
+              className="select"
               value={COOLDOWNS.includes(settings.cooldownMinutes) ? settings.cooldownMinutes : -1}
               onChange={(e) => {
                 const v = Number(e.target.value)
@@ -199,7 +199,7 @@ export function SettingsPage() {
           <div>
             <span className="label">Unlock duration after success</span>
             <select
-              className="input"
+              className="select"
               value={settings.unlockMinutes}
               onChange={(e) => save({ unlockMinutes: Number(e.target.value) })}
             >
@@ -476,8 +476,8 @@ function Toggle({
         }`}
       >
         <span
-          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform ${
-            checked ? 'translate-x-[18px]' : 'translate-x-0.5'
+          className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+            checked ? 'translate-x-4' : 'translate-x-0'
           }`}
         />
       </button>
