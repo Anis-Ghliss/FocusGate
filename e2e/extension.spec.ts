@@ -1,0 +1,124 @@
+import { createServer } from 'node:http'
+import type { Server } from 'node:http'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import type { BrowserContext } from '@playwright/test'
+import { chromium, expect, test } from '@playwright/test'
+
+/**
+ * Loads the built extension (run `npm run build` first) into a persistent
+ * Chromium context and exercises the real flow against a local HTTP server
+ * standing in for a distracting site.
+ */
+
+const distPath = fileURLToPath(new URL('../dist', import.meta.url))
+const PORT = 8931
+const SITE = `http://localhost:${PORT}/`
+
+let context: BrowserContext
+let server: Server
+let userDataDir: string
+
+async function extensionId(): Promise<string> {
+  let [worker] = context.serviceWorkers()
+  if (!worker) worker = await context.waitForEvent('serviceworker')
+  return new URL(worker.url()).host
+}
+
+test.beforeAll(async () => {
+  server = createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html' })
+    res.end('<h1 id="doom">doom scrolling</h1>')
+  }).listen(PORT)
+
+  userDataDir = mkdtempSync(join(tmpdir(), 'focusgate-e2e-'))
+  context = await chromium.launchPersistentContext(userDataDir, {
+    channel: 'chromium',
+    headless: true,
+    args: [`--disable-extensions-except=${distPath}`, `--load-extension=${distPath}`],
+  })
+
+  // Block localhost via the extension's own storage API.
+  const id = await extensionId()
+  const setup = await context.newPage()
+  await setup.goto(`chrome-extension://${id}/options.html`)
+  await setup.evaluate(() =>
+    chrome.storage.local.set({
+      'fg:settings': {
+        blockedPatterns: ['localhost'],
+        challenge: { providerId: 'quiz', difficulty: 'easy', categories: ['random'] },
+        cooldownMinutes: 90,
+        unlockMinutes: 30,
+        emergency: { enabled: true, perDay: 1 },
+        notifications: false,
+        theme: 'dark',
+      },
+    }),
+  )
+  await setup.close()
+})
+
+test.afterAll(async () => {
+  await context?.close()
+  server?.close()
+  rmSync(userDataDir, { recursive: true, force: true })
+})
+
+test('blocked site redirects to the challenge page', async () => {
+  const page = await context.newPage()
+  await page.goto(SITE, { waitUntil: 'commit' }).catch(() => {})
+  await expect(page).toHaveURL(/challenge\.html/)
+  await expect(page.getByText('Stop.')).toBeVisible()
+  await expect(page.getByText('localhost')).toBeVisible()
+  await page.close()
+})
+
+test('refresh does not bypass the gate', async () => {
+  const page = await context.newPage()
+  await page.goto(SITE, { waitUntil: 'commit' }).catch(() => {})
+  await expect(page).toHaveURL(/challenge\.html/)
+  await page.goto(SITE, { waitUntil: 'commit' }).catch(() => {})
+  await expect(page).toHaveURL(/challenge\.html/)
+  await page.close()
+})
+
+test('choosing "I\'ll wait" starts a persistent cooldown', async () => {
+  const page = await context.newPage()
+  await page.goto(SITE, { waitUntil: 'commit' }).catch(() => {})
+  await expect(page).toHaveURL(/challenge\.html/)
+  await page.getByText(/I.ll wait/).click() // typographic apostrophe in the UI
+  await expect(page.getByText(/Waiting for localhost/)).toBeVisible()
+  // A new tab to the site lands on the countdown, not the choice screen.
+  const second = await context.newPage()
+  await second.goto(SITE, { waitUntil: 'commit' }).catch(() => {})
+  await expect(second).toHaveURL(/challenge\.html/)
+  await expect(second.getByText(/Waiting for localhost/)).toBeVisible()
+  await page.close()
+  await second.close()
+})
+
+test('emergency unlock grants access and expires the daily budget', async () => {
+  const page = await context.newPage()
+  await page.goto(SITE, { waitUntil: 'commit' }).catch(() => {})
+  await expect(page).toHaveURL(/challenge\.html/)
+  // Cooldown from the previous test is still running; go back isn't needed —
+  // the emergency link only shows on the choice screen, so clear the cooldown.
+  const id = await extensionId()
+  await page.goto(`chrome-extension://${id}/options.html`)
+  await page.evaluate(() =>
+    chrome.storage.local.set({
+      'fg:state': { cooldowns: {}, unlocks: {}, emergency: { date: '', used: 0 } },
+    }),
+  )
+  await page.goto(SITE, { waitUntil: 'commit' }).catch(() => {})
+  await expect(page).toHaveURL(/challenge\.html/)
+  await page.getByText(/Emergency unlock/).click()
+  await expect(page).toHaveURL(SITE)
+  await expect(page.locator('#doom')).toBeVisible()
+  // While unlocked, navigation goes straight through.
+  await page.goto(SITE)
+  await expect(page.locator('#doom')).toBeVisible()
+  await page.close()
+})

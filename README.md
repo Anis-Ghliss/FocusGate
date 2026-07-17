@@ -1,0 +1,96 @@
+# FocusGate
+
+A Chrome extension (Manifest V3) that adds **productive friction** before distracting websites.
+When you try to open YouTube, Reddit, X, etc., you never reach the site directly — you land on a
+gate where you must either **solve a coding challenge** or **wait out a cooldown**. Only then is
+the site unlocked, and only for a configurable window.
+
+## Features
+
+- **Website blocking** with wildcard patterns (`*.youtube.com`, `reddit.com`, custom domains).
+  Blocking happens in the service worker on `webNavigation.onBeforeNavigate`, so the site never
+  renders; SPA route changes and committed navigations are re-checked as backstops.
+- **Challenges (pluggable)**
+  - *LeetCode*: a random problem from a curated offline catalog filtered by difficulty
+    (easy/medium/hard) and category (arrays, DP, graphs, trees, strings, random). Opens on
+    leetcode.com; verification is abstracted behind a `LeetCodeVerifier` interface — the default
+    is honor-system with a per-difficulty minimum-time gate, swappable later for the LeetCode
+    GraphQL submission check or browser automation without touching any UI.
+  - *Quiz*: 5 questions (math generated per difficulty, vocabulary, programming trivia, or a
+    custom JSON bank), 4+ correct to pass. A quiz earns a shorter unlock than a real problem.
+- **Cooldown mode**: configurable 15 min – 2 h (+ custom). The countdown is a persisted absolute
+  timestamp, so it survives refreshes, new tabs, extension reloads, browser restarts and reboots.
+  Re-choosing "wait" never restarts a running cooldown.
+- **Unlock sessions**: 15 min / 30 min / 1 h / until-browser-close. Expiry re-blocks *already
+  open* tabs of that site via `chrome.alarms`. Until-close unlocks are purged on browser startup.
+- **Emergency unlock**: N per day (default 1), can be disabled.
+- **Statistics dashboard**: blocked attempts, challenges solved, average solve time, cooldown
+  hours, estimated time saved, emergency unlocks, current/longest streak, 14-day charts.
+- **Settings**: everything above, plus dark/light mode, notifications, JSON import/export.
+- **Anti-cheat**: no security state lives in memory — every navigation decision reads fresh
+  from `chrome.storage.local`; refresh/new-tab/multi-window/restart all funnel through the same
+  persisted state. (Incognito is covered when the user enables the extension in incognito.)
+
+## Getting started
+
+```sh
+npm install
+npm run build          # outputs the loadable extension to dist/
+```
+
+Then open `chrome://extensions`, enable *Developer mode*, click *Load unpacked* and select the
+`dist/` folder.
+
+```sh
+npm test               # unit tests (vitest) — pure core logic, no Chrome mocks needed
+npm run e2e            # end-to-end (playwright): loads dist/ into Chromium, real block flow
+npm run lint           # eslint
+```
+
+`npm run e2e` requires a build first and `npx playwright install chromium` once.
+
+## Architecture
+
+```
+src/
+  background/   MV3 service worker: navigation guard, message router, alarms, notifications
+  core/         Pure business logic (no React, no chrome.*): matcher, sessions, stats, time
+  storage/      Typed chrome.storage.local wrapper with defaults + queued read-modify-write
+  providers/    Challenge plugins (leetcode/, quiz/) + registry
+  challenge/    Gate page React app (choice → challenge/cooldown → unlock), zustand flow state
+  popup/        Toolbar popup: current-site status + today's stats
+  options/      Dashboard + Settings (react-router)
+  hooks/        Live chrome.storage views, ticking clock, theme
+  lib/          Typed runtime messaging helpers
+  types/        Shared domain types
+```
+
+Key decisions:
+
+- **All state transitions happen in the service worker.** Pages send typed messages
+  (`cooldown:start`, `challenge:solved`, …); the worker validates against persisted state (e.g. a
+  cooldown "finish" is only granted if `endsAt` really passed) and writes results. Pages can lie
+  about their own clocks; the worker doesn't care.
+- **Core logic is pure.** `core/` functions take `now` and state as arguments and return new
+  state, which makes the tricky parts (streaks, cooldown refresh-resistance, session expiry)
+  trivially unit-testable without Chrome mocks.
+- **Providers are plugins.** `ChallengeProvider { start, verify, estimateTime, reward }` is the
+  entire contract; the registry maps IDs to implementations, and new providers (Codeforces,
+  chess puzzles, Anki…) appear on the gate automatically once registered.
+- **Absolute timestamps, never durations.** Cooldowns/unlocks store `endsAt`/`expiresAt`;
+  restarts change nothing. `chrome.alarms` are conveniences (notifications, tab re-blocking) and
+  are re-seeded from storage on startup — they are not the source of truth.
+
+## Notes & known trade-offs
+
+- "Time saved" is an estimate: 20 min per blocked attempt that didn't end in an unlock, plus
+  completed cooldown time. The dashboard labels it as such.
+- LeetCode verification is honor-system-with-minimum-time by design for v0.1 (no network, no
+  scraping). The `LeetCodeVerifier` seam is where a real check plugs in.
+- A challenge session lives in the page; refreshing the gate mid-challenge picks a fresh problem
+  (nothing is granted by refreshing, so this is friction-neutral).
+
+## Roadmap
+
+Codeforces/HackerRank/AoC providers · daily challenges · chess/sudoku · Anki · AI-generated
+quizzes · team accountability · cloud sync · Firefox/Edge/Safari ports.

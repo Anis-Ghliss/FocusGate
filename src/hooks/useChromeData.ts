@@ -28,7 +28,7 @@ function useStored<T>(key: 'settings' | 'state' | 'stats', load: () => Promise<T
       alive = false
       unwatch()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // load/initial are stable per hook instance; key is the real dependency
   }, [key])
   return { value, loaded }
 }
