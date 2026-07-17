@@ -1,5 +1,7 @@
 import type { QuizQuestion } from '../questions'
-import { shuffle, validateQuestions } from '../questions'
+import { shuffleChoices, validateQuestions } from '../questions'
+
+export { shuffleChoices }
 
 /**
  * Turns raw model output into validated questions. Models sometimes wrap JSON
@@ -23,15 +25,9 @@ export function parseModelOutput(
     throw new Error('Model output is not valid JSON')
   }
 
-  const valid = validateQuestions(data).map((q) => shuffleChoices(q, random))
+  const valid = validateQuestions(data).map((q: QuizQuestion) => shuffleChoices(q, random))
   if (valid.length < count) {
     throw new Error(`Model produced ${valid.length}/${count} usable questions`)
   }
   return valid.slice(0, count)
-}
-
-export function shuffleChoices(q: QuizQuestion, random: () => number): QuizQuestion {
-  const correct = q.choices[q.answer]!
-  const choices = shuffle(q.choices, random)
-  return { ...q, choices, answer: choices.indexOf(correct) }
 }

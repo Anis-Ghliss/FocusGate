@@ -109,6 +109,40 @@ export function parseCustomBank(json: string): QuizQuestion[] {
   }
 }
 
+/**
+ * The friendly deck format — one question per line:
+ *   What does CSS stand for? | Cascading Style Sheets | Computer Style System | Creative Sheets
+ * First cell is the prompt, second the correct answer, the rest are wrong
+ * answers (1–3 of them). Lines starting with # and blank lines are ignored.
+ */
+export function parseSimpleBank(text: string): QuizQuestion[] {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#'))
+    .map((line) => line.split('|').map((cell) => cell.trim()))
+    .filter((cells) => cells.length >= 3 && cells.length <= 5 && cells.every(Boolean))
+    .map(([prompt, correct, ...wrong]) => ({
+      prompt: prompt!,
+      choices: [correct!, ...wrong],
+      answer: 0,
+    }))
+}
+
+/** Accepts either the line format or raw QuizQuestion[] JSON (legacy). */
+export function parseBank(text: string): QuizQuestion[] {
+  const trimmed = text.trim()
+  if (!trimmed) return []
+  return trimmed.startsWith('[') ? parseCustomBank(trimmed) : parseSimpleBank(trimmed)
+}
+
+/** Re-shuffles a question's choices, keeping `answer` pointing at the correct one. */
+export function shuffleChoices(q: QuizQuestion, random: () => number = Math.random): QuizQuestion {
+  const correct = q.choices[q.answer]!
+  const choices = shuffle(q.choices, random)
+  return { ...q, choices, answer: choices.indexOf(correct) }
+}
+
 export function buildQuiz(
   topic: QuizTopic,
   difficulty: Difficulty,

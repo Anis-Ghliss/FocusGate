@@ -23,8 +23,7 @@ export interface Settings {
     perDay: number
   }
   quiz: {
-    topic: QuizTopic
-    /** JSON array of {prompt, choices, answer} for the custom topic. */
+    /** User's own deck: one "question | correct | wrong | wrong…" per line (JSON also accepted). */
     customBank: string
   }
   ai: {

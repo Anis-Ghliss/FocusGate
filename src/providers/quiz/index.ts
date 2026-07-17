@@ -1,4 +1,4 @@
-import type { Settings } from '@/types'
+import type { QuizTopic, Settings } from '@/types'
 import type {
   ChallengeContext,
   ChallengeProvider,
@@ -16,7 +16,12 @@ export const QUIZ_PASS = 4 // correct answers required out of QUIZ_SIZE
 
 interface QuizDeps {
   loadSettings: () => Promise<Settings>
-  obtain: (settings: Settings, difficulty: ChallengeContext['difficulty'], count: number) => Promise<ObtainedQuestions>
+  obtain: (
+    settings: Settings,
+    difficulty: ChallengeContext['difficulty'],
+    count: number,
+    topic: QuizTopic,
+  ) => Promise<ObtainedQuestions>
 }
 
 /**
@@ -40,14 +45,15 @@ export class QuizProvider implements ChallengeProvider {
     return 3
   }
 
-  async start(ctx: ChallengeContext): Promise<ChallengeSession> {
+  /** The topic is chosen by the user on the gate page, right before starting. */
+  async start(ctx: ChallengeContext, topic: QuizTopic = 'trivia'): Promise<ChallengeSession> {
     const settings = await this.deps.loadSettings()
-    const { questions, origin } = await this.deps.obtain(settings, ctx.difficulty, QUIZ_SIZE)
+    const { questions, origin } = await this.deps.obtain(settings, ctx.difficulty, QUIZ_SIZE, topic)
     return {
       id: crypto.randomUUID(),
       providerId: this.id,
       startedAt: Date.now(),
-      meta: { questions, answers: [] as number[], origin },
+      meta: { questions, answers: [] as number[], origin, topic },
     }
   }
 

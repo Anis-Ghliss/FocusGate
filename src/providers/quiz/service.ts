@@ -1,6 +1,6 @@
-import type { Difficulty, Settings } from '@/types'
+import type { Difficulty, QuizTopic, Settings } from '@/types'
 import type { QuizQuestion } from './questions'
-import { buildQuiz, parseCustomBank } from './questions'
+import { buildQuiz, parseBank, shuffleChoices } from './questions'
 import { cachedBatches, popCached, pushCached } from './cache'
 import { generateFromChain, sourceChain } from './sources'
 
@@ -22,39 +22,36 @@ export async function obtainQuestions(
   settings: Settings,
   difficulty: Difficulty,
   count: number,
+  topic: QuizTopic,
 ): Promise<ObtainedQuestions> {
-  const topic = settings.quiz.topic
-
   if (topic === 'math') {
     return { questions: buildQuiz('math', difficulty, count), origin: 'procedural' }
   }
 
   if (topic === 'custom') {
-    const bank = parseCustomBank(settings.quiz.customBank)
+    const bank = parseBank(settings.quiz.customBank)
     if (bank.length > 0) {
-      return { questions: buildQuiz('custom', difficulty, count, bank), origin: 'custom' }
+      // Deck answers sit at a predictable index (line format), so re-shuffle.
+      const questions = buildQuiz('custom', difficulty, count, bank).map((q) => shuffleChoices(q))
+      return { questions, origin: 'custom' }
     }
-    // Empty/invalid custom bank: degrade to trivia below.
+    // Empty/invalid deck: degrade to static trivia.
+    return { questions: buildQuiz('trivia', difficulty, count), origin: 'static' }
   }
 
-  const effTopic = topic === 'custom' ? 'trivia' : topic
-
-  const cached = await popCached(effTopic, difficulty)
+  const cached = await popCached(topic, difficulty)
   if (cached) {
-    void refillCache(settings, difficulty, count)
+    void refillCache(settings, difficulty, count, topic)
     return { questions: cached, origin: 'ai-cached' }
   }
 
-  const live = await generateFromChain(
-    { topic: effTopic, difficulty, count },
-    sourceChain(settings),
-  )
+  const live = await generateFromChain({ topic, difficulty, count }, sourceChain(settings))
   if (live) {
-    void refillCache(settings, difficulty, count)
+    void refillCache(settings, difficulty, count, topic)
     return { questions: live.questions, origin: live.sourceId }
   }
 
-  return { questions: buildQuiz(effTopic, difficulty, count), origin: 'static' }
+  return { questions: buildQuiz(topic, difficulty, count), origin: 'static' }
 }
 
 /** Tops the cache up to MAX_BATCHES in the background. Failures are silent. */
@@ -62,8 +59,8 @@ export async function refillCache(
   settings: Settings,
   difficulty: Difficulty,
   count: number,
+  topic: QuizTopic,
 ): Promise<void> {
-  const topic = settings.quiz.topic
   if (topic === 'math' || topic === 'custom') return
   try {
     if ((await cachedBatches(topic, difficulty)) >= 1) return
@@ -75,9 +72,10 @@ export async function refillCache(
 }
 
 /**
- * Called when the gate page loads: pre-generates a batch (also conserving
- * API quota via the cache) so a quiz starts instantly if chosen.
+ * Called when the gate page loads: pre-generates a trivia batch (the most
+ * common pick) so a quiz usually starts instantly; other topics generate on
+ * selection, deadline-bounded. The cache also conserves API quota.
  */
 export function warmQuiz(settings: Settings, difficulty: Difficulty, count: number): void {
-  void refillCache(settings, difficulty, count)
+  void refillCache(settings, difficulty, count, 'trivia')
 }

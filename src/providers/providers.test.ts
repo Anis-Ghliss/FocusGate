@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { pickProblem } from './leetcode/problems'
 import { hasMatchingAccepted, ManualVerifier, SubmissionVerifier } from './leetcode/verifier'
 import { QuizProvider, QUIZ_SIZE } from './quiz'
-import { buildQuiz, mathQuestion, parseCustomBank } from './quiz/questions'
+import { buildQuiz, mathQuestion, parseBank, parseCustomBank } from './quiz/questions'
 import { GeminiCloudSource, generateFromChain, parseModelOutput, shuffleChoices } from './quiz/sources'
 import { pickModel } from './quiz/sources/gemini'
 import type { QuestionSource } from './quiz/sources'
@@ -152,6 +152,44 @@ describe('quiz', () => {
 
     session.meta.answers = questions.map((q, i) => (i < 2 ? -1 : q.answer))
     expect((await provider.verify(session)).solved).toBe(false)
+  })
+
+  it('passes the chosen topic through to question acquisition', async () => {
+    let seenTopic: string | undefined
+    const provider = new QuizProvider({
+      loadSettings: async () => DEFAULT_SETTINGS,
+      obtain: async (_s, _d, _c, topic) => {
+        seenTopic = topic
+        return { questions: buildQuiz('trivia', 'easy', QUIZ_SIZE), origin: 'static' }
+      },
+    })
+    const session = await provider.start({ difficulty: 'easy', categories: [] }, 'vocabulary')
+    expect(seenTopic).toBe('vocabulary')
+    expect(session.meta.topic).toBe('vocabulary')
+  })
+
+  it('parses the simple line-based deck format', () => {
+    const bank = parseBank(
+      [
+        '# my deck',
+        'What does CSS stand for? | Cascading Style Sheets | Computer Style System | Creative Sheets',
+        'Capital of Japan? | Tokyo | Kyoto',
+        'not enough cells',
+        'too | many | cells | in | this | line | here',
+        '',
+      ].join('\n'),
+    )
+    expect(bank).toHaveLength(2)
+    expect(bank[0]).toEqual({
+      prompt: 'What does CSS stand for?',
+      choices: ['Cascading Style Sheets', 'Computer Style System', 'Creative Sheets'],
+      answer: 0,
+    })
+  })
+
+  it('parseBank still accepts legacy JSON banks', () => {
+    expect(parseBank('[{"prompt":"ok?","choices":["a","b"],"answer":1}]')).toHaveLength(1)
+    expect(parseBank('')).toEqual([])
   })
 
   it('parses only valid custom banks', () => {

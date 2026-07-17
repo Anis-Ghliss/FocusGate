@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Category, Difficulty, QuizTopic, Settings } from '@/types'
+import type { Category, Difficulty, Settings } from '@/types'
 import { useSettings } from '@/hooks/useChromeData'
 import { setSettings } from '@/storage'
 import { normalizePattern } from '@/core/matcher'
-import { parseCustomBank } from '@/providers/quiz/questions'
+import { parseBank } from '@/providers/quiz/questions'
 import { diagnoseChain, sourceChain } from '@/providers/quiz/sources'
 import type { SourceDiagnostic } from '@/providers/quiz/sources'
 import type { CapturedError } from '@/lib/errorReporter'
@@ -131,35 +131,26 @@ export function SettingsPage() {
             </select>
           </div>
         </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div>
-            <span className="label">Quiz topic</span>
-            <select
-              className="input"
-              value={settings.quiz.topic}
-              onChange={(e) => save({ quiz: { ...settings.quiz, topic: e.target.value as QuizTopic } })}
-            >
-              <option value="trivia">Programming trivia</option>
-              <option value="vocabulary">Vocabulary</option>
-              <option value="math">Math (generated locally)</option>
-              <option value="custom">Custom question bank</option>
-            </select>
-          </div>
+        <div className="mt-4">
+          <span className="label">
+            My quiz deck — one question per line ({parseBank(settings.quiz.customBank).length}{' '}
+            valid)
+          </span>
+          <textarea
+            className="input h-32 font-mono text-xs"
+            placeholder={
+              'What does CSS stand for? | Cascading Style Sheets | Computer Style System | Creative Style Sheets\n' +
+              'Capital of Japan? | Tokyo | Kyoto | Osaka'
+            }
+            value={settings.quiz.customBank}
+            onChange={(e) => save({ quiz: { ...settings.quiz, customBank: e.target.value } })}
+          />
+          <p className="mt-1.5 text-xs text-zinc-600">
+            Format: question | correct answer | wrong answer | wrong answer… — the first answer is
+            the right one; choices are shuffled at quiz time. Pick “My questions” as the topic when
+            starting a quiz. (JSON question banks are also accepted.)
+          </p>
         </div>
-        {settings.quiz.topic === 'custom' && (
-          <div className="mt-4">
-            <span className="label">
-              Custom bank — JSON array of {'{prompt, choices, answer}'} (
-              {parseCustomBank(settings.quiz.customBank).length} valid questions)
-            </span>
-            <textarea
-              className="input h-32 font-mono text-xs"
-              placeholder='[{"prompt": "2+2?", "choices": ["3","4","5","6"], "answer": 1}]'
-              value={settings.quiz.customBank}
-              onChange={(e) => save({ quiz: { ...settings.quiz, customBank: e.target.value } })}
-            />
-          </div>
-        )}
         <div className="mt-4">
           <span className="label">Categories</span>
           <div className="flex flex-wrap gap-2">
@@ -336,11 +327,8 @@ function AITester({ settings }: { settings: Settings }) {
     setRunning(true)
     setResults(null)
     try {
-      const topic = settings.quiz.topic === 'custom' || settings.quiz.topic === 'math'
-        ? 'trivia'
-        : settings.quiz.topic
       await diagnoseChain(
-        { topic, difficulty: settings.challenge.difficulty, count: 5 },
+        { topic: 'trivia', difficulty: settings.challenge.difficulty, count: 5 },
         sourceChain(settings),
         (partial, current) => {
           setResults(partial)

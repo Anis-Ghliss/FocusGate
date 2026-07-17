@@ -8,8 +8,11 @@ import { activeCooldown, emergencyRemaining, finishedCooldown } from '@/core/ses
 import { warmQuiz } from '@/providers/quiz/service'
 import { QUIZ_SIZE } from '@/providers/quiz'
 import { formatDuration } from '@/core/time'
+import type { QuizTopic } from '@/types'
+import { QuizProvider } from '@/providers/quiz'
 import { useFlow } from './store'
 import { ChoiceScreen } from './views/ChoiceScreen'
+import { TopicScreen } from './views/TopicScreen'
 import { ChallengeScreen } from './views/ChallengeScreen'
 import { CooldownScreen } from './views/CooldownScreen'
 
@@ -30,7 +33,7 @@ export default function App() {
   const { value: settings, loaded } = useSettings()
   const { value: appState } = useAppState()
   const now = useNow()
-  const { step, session, error, setStep, setSession, setError } = useFlow()
+  const { step, session, quizTopic, error, setStep, setSession, setQuizTopic, setError } = useFlow()
   useTheme(settings.theme)
 
   const siteName = useMemo(() => PATTERN.replace(/^\*\./, ''), [])
@@ -67,7 +70,19 @@ export default function App() {
   }, [loaded, settings])
 
   const handleChooseChallenge = async (provider: ChallengeProvider) => {
+    if (provider.id === 'quiz') {
+      setStep('topic') // quiz topic is chosen at the moment of use
+      return
+    }
     const session = await provider.start(settings.challenge)
+    setSession(session)
+    setStep('challenge')
+  }
+
+  const handleTopicPick = async (topic: QuizTopic) => {
+    const provider = getProvider('quiz') as QuizProvider
+    const session = await provider.start(settings.challenge, topic)
+    setQuizTopic(topic)
     setSession(session)
     setStep('challenge')
   }
@@ -117,6 +132,16 @@ export default function App() {
             </motion.div>
           )}
 
+          {step === 'topic' && (
+            <motion.div key="topic" {...fade}>
+              <TopicScreen
+                settings={settings}
+                onPick={handleTopicPick}
+                onBack={() => setStep('choice')}
+              />
+            </motion.div>
+          )}
+
           {step === 'challenge' && session && (
             <motion.div key="challenge" {...fade}>
               <ChallengeScreen
@@ -126,10 +151,14 @@ export default function App() {
                 pattern={PATTERN}
                 target={TARGET}
                 onSolved={goToTarget}
-                onBack={() => setStep('choice')}
+                onBack={() => setStep(session.providerId === 'quiz' ? 'topic' : 'choice')}
                 onRetry={async () => {
                   const provider = getProvider(session.providerId)!
-                  setSession(await provider.start(settings.challenge))
+                  setSession(
+                    provider instanceof QuizProvider
+                      ? await provider.start(settings.challenge, quizTopic ?? 'trivia')
+                      : await provider.start(settings.challenge),
+                  )
                 }}
               />
             </motion.div>
