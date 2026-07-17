@@ -215,10 +215,10 @@ export function SettingsPage() {
 
       <Section title="AI question generation">
         <p className="mb-4 text-sm text-zinc-500">
-          Trivia and vocabulary quizzes use fresh Gemini-generated questions when an API key is
-          set, so there&rsquo;s nothing to memorize; without one, the built-in question banks are
-          used. Math is always generated locally. A free-tier key works — the cheapest flash-lite
-          model is selected automatically and batches are cached to conserve quota.
+          Study sessions use Gemini to generate fresh questions on your subject — scenarios,
+          multiple choice, open-ended — and to grade your written answers with feedback. Questions
+          never repeat across sessions, so there&rsquo;s nothing to memorize. A free-tier key works:
+          the cheapest flash-lite model is selected automatically.
         </p>
         <div className="mt-4">
           <span className="label">Gemini API key (stored locally)</span>
