@@ -241,11 +241,14 @@ describe('GeminiCloudSource model discovery', () => {
     })),
   })
 
-  it('pickModel prefers the latest alias, then newest plain flash', () => {
-    expect(pickModel(['gemini-2.5-flash', 'gemini-flash-latest'])).toBe('gemini-flash-latest')
+  it('pickModel prefers free-tier-friendly flash-lite, then plain flash', () => {
+    expect(pickModel(['gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-flash-latest'])).toBe(
+      'gemini-flash-lite-latest',
+    )
     expect(
       pickModel(['gemini-2.5-flash-image', 'gemini-2.5-flash', 'gemini-3-flash', 'gemini-2.5-flash-lite']),
-    ).toBe('gemini-3-flash')
+    ).toBe('gemini-2.5-flash-lite')
+    expect(pickModel(['gemini-2.5-flash', 'gemini-3-flash'])).toBe('gemini-3-flash')
     expect(pickModel([])).toBeNull()
   })
 

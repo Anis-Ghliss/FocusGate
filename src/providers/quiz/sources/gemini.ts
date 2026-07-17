@@ -6,20 +6,26 @@ import { parseModelOutput } from './parse'
 const BASE = 'https://generativelanguage.googleapis.com/v1beta'
 
 /** Variants that are wrong for text quiz generation, even though they're "flash". */
-const EXCLUDE = ['lite', 'image', 'tts', 'live', 'audio', 'exp', 'preview', 'thinking', '8b']
+const EXCLUDE = ['image', 'tts', 'live', 'audio', 'exp', 'preview', 'thinking', '8b']
 
 /**
  * Picks a model from what the key can actually use, rather than hardcoding an
- * id that Google may retire (which surfaces as a 404). Prefers the
- * `gemini-flash-latest` alias, then the newest plain flash model.
+ * id that Google may retire (which surfaces as a 404). Quiz generation is a
+ * trivial task, so the cheap flash-lite tier — which also has the most
+ * generous free-tier rate limits — is preferred over plain flash.
  */
 export function pickModel(names: string[]): string | null {
-  if (names.includes('gemini-flash-latest')) return 'gemini-flash-latest'
-  const flash = names
-    .filter((n) => n.includes('flash') && !EXCLUDE.some((x) => n.includes(x)))
-    .sort()
-    .reverse()
-  return flash[0] ?? names.find((n) => n.includes('flash')) ?? names[0] ?? null
+  const usable = names.filter((n) => !EXCLUDE.some((x) => n.includes(x)))
+  const newest = (pred: (n: string) => boolean) => usable.filter(pred).sort().reverse()[0]
+  return (
+    (usable.includes('gemini-flash-lite-latest') ? 'gemini-flash-lite-latest' : undefined) ??
+    newest((n) => n.includes('flash-lite')) ??
+    (usable.includes('gemini-flash-latest') ? 'gemini-flash-latest' : undefined) ??
+    newest((n) => n.includes('flash')) ??
+    names.find((n) => n.includes('flash')) ??
+    names[0] ??
+    null
+  )
 }
 
 /** Gemini API cloud source; used when the user has pasted an API key in settings. */
