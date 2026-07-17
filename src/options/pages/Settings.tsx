@@ -132,6 +132,13 @@ export function SettingsPage() {
           </div>
         </div>
         <div className="mt-4">
+          <span className="label">Study subjects (quick picks for AI study sessions)</span>
+          <SubjectsEditor
+            subjects={settings.quiz.subjects}
+            onChange={(subjects) => save({ quiz: { ...settings.quiz, subjects } })}
+          />
+        </div>
+        <div className="mt-4">
           <span className="label">
             My quiz deck — one question per line ({parseBank(settings.quiz.customBank).length}{' '}
             valid)
@@ -312,6 +319,56 @@ export function SettingsPage() {
           />
         </div>
       </Section>
+    </div>
+  )
+}
+
+function SubjectsEditor({
+  subjects,
+  onChange,
+}: {
+  subjects: string[]
+  onChange: (subjects: string[]) => void
+}) {
+  const [draft, setDraft] = useState('')
+  const add = () => {
+    const subject = draft.trim()
+    setDraft('')
+    if (subject && !subjects.some((s) => s.toLowerCase() === subject.toLowerCase())) {
+      onChange([...subjects, subject])
+    }
+  }
+  return (
+    <div>
+      <div className="flex flex-wrap gap-2">
+        {subjects.map((s) => (
+          <span
+            key={s}
+            className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-overlay px-3 py-1 text-sm text-zinc-300"
+          >
+            {s}
+            <button
+              aria-label={`Remove ${s}`}
+              className="text-zinc-600 hover:text-red-400"
+              onClick={() => onChange(subjects.filter((x) => x !== s))}
+            >
+              ×
+            </button>
+          </span>
+        ))}
+      </div>
+      <div className="mt-2 flex gap-2">
+        <input
+          className="input"
+          placeholder="e.g. System design, Rust ownership, French verbs…"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && add()}
+        />
+        <button className="btn-secondary shrink-0" onClick={add}>
+          Add
+        </button>
+      </div>
     </div>
   )
 }

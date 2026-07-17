@@ -25,6 +25,8 @@ export interface Settings {
   quiz: {
     /** User's own deck: one "question | correct | wrong | wrong…" per line (JSON also accepted). */
     customBank: string
+    /** Saved study-session subjects, shown as quick picks on the gate. */
+    subjects: string[]
   }
   ai: {
     /** Optional Gemini API key for cloud question generation. */

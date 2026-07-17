@@ -4,6 +4,7 @@ import type { ChallengeProvider, ChallengeSession } from '@/providers/types'
 import { LeetCodeProvider } from '@/providers/leetcode'
 import type { QuizQuestion } from '@/providers/quiz/questions'
 import { reportSolved } from '@/lib/messages'
+import { StudyView } from './StudyView'
 import { useNow } from '@/hooks/useChromeData'
 import { formatCountdown } from '@/core/time'
 
@@ -49,6 +50,14 @@ export function ChallengeScreen(props: Props) {
       </button>
       {session.providerId === 'leetcode' ? (
         <LeetCodeView session={session} onSubmit={submit} busy={busy} />
+      ) : session.providerId === 'study' ? (
+        <StudyView
+          session={session}
+          settings={settings}
+          onSubmit={() => void submit()}
+          busy={busy}
+          onRetry={props.onRetry}
+        />
       ) : (
         <QuizView session={session} onSubmit={submit} busy={busy} />
       )}

@@ -19,6 +19,13 @@ the site unlocked, and only for a configurable window.
     after the challenge started. It fails closed on sign-out, mismatch, or network errors.
     Strategies are abstracted behind a `LeetCodeVerifier` interface (a `ManualVerifier` exists
     for offline development only).
+  - *Study session*: name any subject ("System design", "Rust ownership", …) — saved quick-picks
+    in Settings or typed ad-hoc at the gate. Gemini generates a diverse 4-question set: multiple
+    choice with teaching explanations, at least one realistic scenario, and open-ended questions
+    **evaluated by the AI** against key points, with a score, feedback, what you missed, and a
+    model answer. Learning-first: average ≥60 earns the full unlock, evaluation outages fail open,
+    and a per-subject history steers the generator away from repeating questions across sessions.
+    Requires a Gemini API key; the card is disabled with a hint without one.
   - *Quiz*: 5 questions, 4+ correct to pass. Trivia and vocabulary questions are
     **AI-generated when a Gemini API key is set** (Settings → AI question generation) so there's
     nothing to memorize, with the static built-in banks as the always-works fallback — all behind

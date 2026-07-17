@@ -37,24 +37,32 @@ export function ChoiceScreen({
       </p>
 
       <div className="mt-8 space-y-3">
-        {providers.map((provider) => (
-          <button
-            key={provider.id}
-            onClick={() => onChallenge(provider)}
-            className="card group flex w-full items-center justify-between p-5 text-left transition-colors hover:border-accent/60"
-          >
-            <div>
-              <p className="font-medium text-zinc-100">
-                <span className="mr-2 text-accent">●</span>
-                {provider.name}
-              </p>
-              <p className="mt-1 text-sm text-zinc-500">{provider.description}</p>
-            </div>
-            <span className="shrink-0 rounded-full border border-line px-3 py-1 text-xs text-zinc-400 group-hover:border-accent/40 group-hover:text-accent">
-              ~{provider.estimateTime(settings.challenge)} min
-            </span>
-          </button>
-        ))}
+        {providers.map((provider) => {
+          const needsKey = provider.id === 'study' && !settings.ai.geminiApiKey.trim()
+          return (
+            <button
+              key={provider.id}
+              onClick={() => onChallenge(provider)}
+              disabled={needsKey}
+              className="card group flex w-full items-center justify-between p-5 text-left transition-colors hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-line"
+            >
+              <div>
+                <p className="font-medium text-zinc-100">
+                  <span className="mr-2 text-accent">●</span>
+                  {provider.name}
+                </p>
+                <p className="mt-1 text-sm text-zinc-500">
+                  {needsKey
+                    ? 'Add a Gemini API key in Settings to enable AI study sessions.'
+                    : provider.description}
+                </p>
+              </div>
+              <span className="shrink-0 rounded-full border border-line px-3 py-1 text-xs text-zinc-400 group-hover:border-accent/40 group-hover:text-accent">
+                ~{provider.estimateTime(settings.challenge)} min
+              </span>
+            </button>
+          )
+        })}
 
         <button
           onClick={onWait}

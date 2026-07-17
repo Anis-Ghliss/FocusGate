@@ -1,6 +1,7 @@
 import type { ChallengeProvider } from './types'
 import { LeetCodeProvider } from './leetcode'
 import { QuizProvider } from './quiz'
+import { StudyProvider } from './study'
 
 /**
  * Provider registry. New challenge types (Codeforces, chess puzzles, Anki…)
@@ -25,4 +26,5 @@ export function allProviders(): ChallengeProvider[] {
 export function registerDefaults(): void {
   registerProvider(new LeetCodeProvider())
   registerProvider(new QuizProvider())
+  registerProvider(new StudyProvider())
 }

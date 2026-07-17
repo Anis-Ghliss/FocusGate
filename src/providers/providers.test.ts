@@ -4,7 +4,7 @@ import { hasMatchingAccepted, ManualVerifier, SubmissionVerifier } from './leetc
 import { QuizProvider, QUIZ_SIZE } from './quiz'
 import { buildQuiz, mathQuestion, parseBank, parseCustomBank } from './quiz/questions'
 import { GeminiCloudSource, generateFromChain, parseModelOutput, shuffleChoices } from './quiz/sources'
-import { pickModel } from './quiz/sources/gemini'
+import { pickModel } from '@/lib/gemini'
 import type { QuestionSource } from './quiz/sources'
 import { popBatch, pushBatch, MAX_BATCHES } from './quiz/cache'
 import { DEFAULT_SETTINGS } from '@/storage'
