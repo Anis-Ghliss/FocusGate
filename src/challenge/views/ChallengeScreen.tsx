@@ -86,8 +86,10 @@ function LeetCodeView({
       </div>
 
       <p className="mt-3 text-sm text-zinc-400">
-        Solve it on LeetCode, then come back and confirm. Verification currently works on the
-        honor system with a minimum-time gate — cheating only cheats yourself.
+        Get it <span className="text-zinc-200">Accepted</span> on LeetCode (signed in, in this
+        browser), then verify. Your recent accepted submissions are checked for this exact
+        problem, timestamped after this challenge started — just clicking the button won&rsquo;t
+        work.
       </p>
 
       <div className="mt-6 flex gap-3">
@@ -98,7 +100,7 @@ function LeetCodeView({
           Open on LeetCode ↗
         </button>
         <button className="btn-secondary" onClick={onSubmit} disabled={busy}>
-          I&rsquo;ve solved it
+          {busy ? 'Checking…' : 'Verify my solution'}
         </button>
       </div>
     </div>

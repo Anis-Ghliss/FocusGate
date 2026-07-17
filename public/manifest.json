@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "Productive friction before doom scrolling: solve a coding challenge or wait out a cooldown before distracting sites open.",
   "permissions": ["storage", "alarms", "notifications", "webNavigation", "tabs"],
+  "host_permissions": ["https://leetcode.com/*"],
   "background": {
     "service_worker": "background.js",
     "type": "module"

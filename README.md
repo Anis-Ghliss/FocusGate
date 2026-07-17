@@ -13,9 +13,12 @@ the site unlocked, and only for a configurable window.
 - **Challenges (pluggable)**
   - *LeetCode*: a random problem from a curated offline catalog filtered by difficulty
     (easy/medium/hard) and category (arrays, DP, graphs, trees, strings, random). Opens on
-    leetcode.com; verification is abstracted behind a `LeetCodeVerifier` interface — the default
-    is honor-system with a per-difficulty minimum-time gate, swappable later for the LeetCode
-    GraphQL submission check or browser automation without touching any UI.
+    leetcode.com. **Verification is real**: the default `SubmissionVerifier` queries LeetCode's
+    GraphQL API (using the browser's leetcode.com session — sign-in required) and only accepts
+    if the account has an *Accepted* submission for the exact assigned problem slug timestamped
+    after the challenge started. It fails closed on sign-out, mismatch, or network errors.
+    Strategies are abstracted behind a `LeetCodeVerifier` interface (a `ManualVerifier` exists
+    for offline development only).
   - *Quiz*: 5 questions (math generated per difficulty, vocabulary, programming trivia, or a
     custom JSON bank), 4+ correct to pass. A quiz earns a shorter unlock than a real problem.
 - **Cooldown mode**: configurable 15 min – 2 h (+ custom). The countdown is a persisted absolute
@@ -85,8 +88,10 @@ Key decisions:
 
 - "Time saved" is an estimate: 20 min per blocked attempt that didn't end in an unlock, plus
   completed cooldown time. The dashboard labels it as such.
-- LeetCode verification is honor-system-with-minimum-time by design for v0.1 (no network, no
-  scraping). The `LeetCodeVerifier` seam is where a real check plugs in.
+- LeetCode verification checks *recent* accepted submissions (last 20). Known loophole: someone
+  who already solved the assigned problem long ago could resubmit their old accepted code — the
+  timestamp check can't distinguish that from a fresh solve. Closing it would require comparing
+  against the account's pre-challenge accepted set, a natural next step for the verifier seam.
 - A challenge session lives in the page; refreshing the gate mid-challenge picks a fresh problem
   (nothing is granted by refreshing, so this is friction-neutral).
 

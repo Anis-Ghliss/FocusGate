@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { pickProblem } from './leetcode/problems'
-import { ManualVerifier } from './leetcode/verifier'
+import { hasMatchingAccepted, ManualVerifier, SubmissionVerifier } from './leetcode/verifier'
 import { QuizProvider, QUIZ_SIZE } from './quiz'
 import { buildQuiz, mathQuestion, parseCustomBank } from './quiz/questions'
 import type { ChallengeSession } from './types'
@@ -35,6 +35,87 @@ describe('ManualVerifier', () => {
     const v = new ManualVerifier(5 * 60_000, () => 1_000_000)
     const result = await v.verify(session(1_000_000 - 6 * 60_000))
     expect(result.solved).toBe(true)
+  })
+})
+
+describe('hasMatchingAccepted', () => {
+  const startedAt = 1_700_000_000_000
+  const sec = (ms: number) => Math.floor(ms / 1000)
+
+  it('accepts a matching slug submitted after the challenge started', () => {
+    const subs = [{ titleSlug: 'two-sum', timestamp: sec(startedAt + 10 * 60_000) }]
+    expect(hasMatchingAccepted(subs, 'two-sum', startedAt)).toBe(true)
+  })
+  it('rejects other problems and stale submissions', () => {
+    expect(
+      hasMatchingAccepted([{ titleSlug: '3sum', timestamp: sec(startedAt + 60_000) }], 'two-sum', startedAt),
+    ).toBe(false)
+    expect(
+      hasMatchingAccepted(
+        [{ titleSlug: 'two-sum', timestamp: sec(startedAt - 60 * 60_000) }],
+        'two-sum',
+        startedAt,
+      ),
+    ).toBe(false)
+  })
+  it('tolerates small clock skew', () => {
+    const subs = [{ titleSlug: 'two-sum', timestamp: sec(startedAt - 60_000) }]
+    expect(hasMatchingAccepted(subs, 'two-sum', startedAt)).toBe(true)
+  })
+})
+
+describe('SubmissionVerifier', () => {
+  const startedAt = 1_700_000_000_000
+  const session: ChallengeSession = {
+    id: '1',
+    providerId: 'leetcode',
+    startedAt,
+    meta: { problem: { slug: 'two-sum', title: 'Two Sum', difficulty: 'easy', category: 'arrays' } },
+  }
+
+  const gqlFetch = (responses: Record<string, unknown>) =>
+    (async (_url: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body))
+      const key = body.query.includes('userStatus') ? 'userStatus' : 'recentAc'
+      return new Response(JSON.stringify({ data: responses[key] }), { status: 200 })
+    }) as typeof fetch
+
+  it('rejects when not signed in', async () => {
+    const v = new SubmissionVerifier(
+      gqlFetch({ userStatus: { userStatus: { isSignedIn: false, username: '' } } }),
+    )
+    const result = await v.verify(session)
+    expect(result.solved).toBe(false)
+    expect(result.detail).toMatch(/not signed in/i)
+  })
+
+  it('rejects when no accepted submission matches', async () => {
+    const v = new SubmissionVerifier(
+      gqlFetch({
+        userStatus: { userStatus: { isSignedIn: true, username: 'anis' } },
+        recentAc: { recentAcSubmissionList: [{ titleSlug: '3sum', timestamp: String(Math.floor((startedAt + 60_000) / 1000)) }] },
+      }),
+    )
+    expect((await v.verify(session)).solved).toBe(false)
+  })
+
+  it('accepts a fresh accepted submission for the assigned problem', async () => {
+    const v = new SubmissionVerifier(
+      gqlFetch({
+        userStatus: { userStatus: { isSignedIn: true, username: 'anis' } },
+        recentAc: { recentAcSubmissionList: [{ titleSlug: 'two-sum', timestamp: String(Math.floor((startedAt + 5 * 60_000) / 1000)) }] },
+      }),
+    )
+    expect((await v.verify(session)).solved).toBe(true)
+  })
+
+  it('fails closed on network errors', async () => {
+    const v = new SubmissionVerifier((async () => {
+      throw new Error('offline')
+    }) as unknown as typeof fetch)
+    const result = await v.verify(session)
+    expect(result.solved).toBe(false)
+    expect(result.detail).toMatch(/could not reach/i)
   })
 })
 
