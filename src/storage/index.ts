@@ -25,6 +25,8 @@ export const DEFAULT_SETTINGS: Settings = {
   cooldownMinutes: 90,
   unlockMinutes: 30,
   emergency: { enabled: true, perDay: 1 },
+  quiz: { topic: 'trivia', customBank: '' },
+  ai: { geminiApiKey: '' },
   notifications: true,
   theme: 'dark',
 }

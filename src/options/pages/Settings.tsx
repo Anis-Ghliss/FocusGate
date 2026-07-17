@@ -1,8 +1,10 @@
-import { useRef, useState } from 'react'
-import type { Category, Difficulty, Settings } from '@/types'
+import { useEffect, useRef, useState } from 'react'
+import type { Category, Difficulty, QuizTopic, Settings } from '@/types'
 import { useSettings } from '@/hooks/useChromeData'
 import { setSettings } from '@/storage'
 import { normalizePattern } from '@/core/matcher'
+import { parseCustomBank } from '@/providers/quiz/questions'
+import { BuiltinAISource } from '@/providers/quiz/sources'
 
 const CATEGORIES: Category[] = ['arrays', 'dp', 'graphs', 'trees', 'strings', 'random']
 const COOLDOWNS = [15, 30, 60, 90, 120]
@@ -126,6 +128,35 @@ export function SettingsPage() {
             </select>
           </div>
         </div>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <span className="label">Quiz topic</span>
+            <select
+              className="input"
+              value={settings.quiz.topic}
+              onChange={(e) => save({ quiz: { ...settings.quiz, topic: e.target.value as QuizTopic } })}
+            >
+              <option value="trivia">Programming trivia</option>
+              <option value="vocabulary">Vocabulary</option>
+              <option value="math">Math (generated locally)</option>
+              <option value="custom">Custom question bank</option>
+            </select>
+          </div>
+        </div>
+        {settings.quiz.topic === 'custom' && (
+          <div className="mt-4">
+            <span className="label">
+              Custom bank — JSON array of {'{prompt, choices, answer}'} (
+              {parseCustomBank(settings.quiz.customBank).length} valid questions)
+            </span>
+            <textarea
+              className="input h-32 font-mono text-xs"
+              placeholder='[{"prompt": "2+2?", "choices": ["3","4","5","6"], "answer": 1}]'
+              value={settings.quiz.customBank}
+              onChange={(e) => save({ quiz: { ...settings.quiz, customBank: e.target.value } })}
+            />
+          </div>
+        )}
         <div className="mt-4">
           <span className="label">Categories</span>
           <div className="flex flex-wrap gap-2">
@@ -202,6 +233,25 @@ export function SettingsPage() {
         </div>
       </Section>
 
+      <Section title="AI question generation">
+        <p className="mb-4 text-sm text-zinc-500">
+          Trivia and vocabulary quizzes use fresh AI-generated questions when possible, so
+          there&rsquo;s nothing to memorize. Fallback order: on-device AI → Gemini API → built-in
+          question banks. Math is always generated locally.
+        </p>
+        <OnDeviceStatus />
+        <div className="mt-4">
+          <span className="label">Gemini API key (optional, stored locally)</span>
+          <input
+            type="password"
+            className="input"
+            placeholder="AIza…"
+            value={settings.ai.geminiApiKey}
+            onChange={(e) => save({ ai: { ...settings.ai, geminiApiKey: e.target.value } })}
+          />
+        </div>
+      </Section>
+
       <Section title="Emergency unlock">
         <Toggle
           label="Allow emergency unlocks"
@@ -264,6 +314,28 @@ export function SettingsPage() {
         </div>
       </Section>
     </div>
+  )
+}
+
+function OnDeviceStatus() {
+  const [status, setStatus] = useState<'checking' | 'available' | 'unavailable'>('checking')
+  useEffect(() => {
+    void new BuiltinAISource()
+      .available()
+      .then((ok) => setStatus(ok ? 'available' : 'unavailable'))
+  }, [])
+  const dot = { checking: 'bg-zinc-500', available: 'bg-accent', unavailable: 'bg-amber-400' }[status]
+  const text = {
+    checking: 'Checking on-device AI…',
+    available: 'On-device AI (Gemini Nano) is available in this browser.',
+    unavailable:
+      'On-device AI is not available in this browser — a Gemini API key or the built-in banks will be used.',
+  }[status]
+  return (
+    <p className="flex items-center gap-2 text-sm text-zinc-300">
+      <span className={`h-2 w-2 rounded-full ${dot}`} />
+      {text}
+    </p>
   )
 }
 

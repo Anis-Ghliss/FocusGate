@@ -1,7 +1,6 @@
 import type { ChallengeProvider } from './types'
 import { LeetCodeProvider } from './leetcode'
 import { QuizProvider } from './quiz'
-import type { QuizTopic } from './quiz/questions'
 
 /**
  * Provider registry. New challenge types (Codeforces, chess puzzles, Anki…)
@@ -23,7 +22,7 @@ export function allProviders(): ChallengeProvider[] {
   return [...registry.values()]
 }
 
-export function registerDefaults(quizTopic: QuizTopic = 'trivia'): void {
+export function registerDefaults(): void {
   registerProvider(new LeetCodeProvider())
-  registerProvider(new QuizProvider(quizTopic))
+  registerProvider(new QuizProvider())
 }

@@ -1,3 +1,4 @@
+import type { Settings } from '@/types'
 import type {
   ChallengeContext,
   ChallengeProvider,
@@ -5,38 +6,48 @@ import type {
   ChallengeSession,
   VerifyResult,
 } from '@/providers/types'
-import type { QuizQuestion, QuizTopic } from './questions'
-import { buildQuiz } from './questions'
+import { getSettings } from '@/storage'
+import type { QuizQuestion } from './questions'
+import type { ObtainedQuestions } from './service'
+import { obtainQuestions } from './service'
 
 export const QUIZ_SIZE = 5
 export const QUIZ_PASS = 4 // correct answers required out of QUIZ_SIZE
 
+interface QuizDeps {
+  loadSettings: () => Promise<Settings>
+  obtain: (settings: Settings, difficulty: ChallengeContext['difficulty'], count: number) => Promise<ObtainedQuestions>
+}
+
 /**
- * Quiz provider: 5 questions, at least 4 correct to pass. Answers are stored
- * on the session by the UI; verify() grades them, so grading logic stays out
- * of React.
+ * Quiz provider: 5 questions, at least 4 correct to pass. Question acquisition
+ * (on-device AI → cloud → static banks) lives in service.ts; answers are
+ * stored on the session by the UI and verify() grades them, so grading logic
+ * stays out of React.
  */
 export class QuizProvider implements ChallengeProvider {
   id = 'quiz'
   name = 'Quick quiz'
-  description = `Answer ${QUIZ_SIZE} questions (${QUIZ_PASS}+ correct to pass).`
+  description = `Answer ${QUIZ_SIZE} questions (${QUIZ_PASS}+ correct to pass). AI-generated when available.`
 
-  constructor(
-    private topic: QuizTopic = 'trivia',
-    private customBank: QuizQuestion[] = [],
-  ) {}
+  private deps: QuizDeps
+
+  constructor(deps: Partial<QuizDeps> = {}) {
+    this.deps = { loadSettings: getSettings, obtain: obtainQuestions, ...deps }
+  }
 
   estimateTime(_ctx: ChallengeContext): number {
     return 3
   }
 
   async start(ctx: ChallengeContext): Promise<ChallengeSession> {
-    const questions = buildQuiz(this.topic, ctx.difficulty, QUIZ_SIZE, this.customBank)
+    const settings = await this.deps.loadSettings()
+    const { questions, origin } = await this.deps.obtain(settings, ctx.difficulty, QUIZ_SIZE)
     return {
       id: crypto.randomUUID(),
       providerId: this.id,
       startedAt: Date.now(),
-      meta: { questions, answers: [] as number[] },
+      meta: { questions, answers: [] as number[], origin },
     }
   }
 

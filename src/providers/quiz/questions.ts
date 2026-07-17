@@ -1,4 +1,4 @@
-import type { Difficulty } from '@/types'
+import type { Difficulty, QuizTopic } from '@/types'
 
 export interface QuizQuestion {
   prompt: string
@@ -7,9 +7,9 @@ export interface QuizQuestion {
   answer: number
 }
 
-export type QuizTopic = 'math' | 'vocabulary' | 'trivia' | 'custom'
+export type { QuizTopic }
 
-function shuffle<T>(arr: T[], random: () => number): T[] {
+export function shuffle<T>(arr: T[], random: () => number): T[] {
   const out = [...arr]
   for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1))
@@ -80,24 +80,30 @@ export const TRIVIA: QuizQuestion[] = [
   { prompt: 'What does DNS resolve?', choices: ['IPs to MACs', 'Names to IPs', 'Ports to services', 'URLs to HTML'], answer: 1 },
 ]
 
+/** Keeps only well-formed questions from untrusted data (user JSON, model output). */
+export function validateQuestions(data: unknown): QuizQuestion[] {
+  if (!Array.isArray(data)) return []
+  return data.filter(
+    (q): q is QuizQuestion =>
+      typeof q?.prompt === 'string' &&
+      q.prompt.trim().length > 0 &&
+      Array.isArray(q?.choices) &&
+      q.choices.length >= 2 &&
+      q.choices.every((c: unknown) => typeof c === 'string') &&
+      typeof q?.answer === 'number' &&
+      Number.isInteger(q.answer) &&
+      q.answer >= 0 &&
+      q.answer < q.choices.length,
+  )
+}
+
 /**
  * Custom question banks: users paste JSON matching QuizQuestion[] in settings.
- * Validated here so bad input degrades gracefully.
+ * Validated so bad input degrades gracefully.
  */
 export function parseCustomBank(json: string): QuizQuestion[] {
   try {
-    const data = JSON.parse(json)
-    if (!Array.isArray(data)) return []
-    return data.filter(
-      (q): q is QuizQuestion =>
-        typeof q?.prompt === 'string' &&
-        Array.isArray(q?.choices) &&
-        q.choices.length >= 2 &&
-        q.choices.every((c: unknown) => typeof c === 'string') &&
-        typeof q?.answer === 'number' &&
-        q.answer >= 0 &&
-        q.answer < q.choices.length,
-    )
+    return validateQuestions(JSON.parse(json))
   } catch {
     return []
   }

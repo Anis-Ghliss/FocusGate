@@ -4,6 +4,8 @@ export type Category = 'arrays' | 'dp' | 'graphs' | 'trees' | 'strings' | 'rando
 
 export type UnlockVia = 'challenge' | 'cooldown' | 'emergency'
 
+export type QuizTopic = 'math' | 'vocabulary' | 'trivia' | 'custom'
+
 export interface Settings {
   /** Normalized hostname patterns, e.g. "*.youtube.com", "reddit.com". */
   blockedPatterns: string[]
@@ -19,6 +21,15 @@ export interface Settings {
   emergency: {
     enabled: boolean
     perDay: number
+  }
+  quiz: {
+    topic: QuizTopic
+    /** JSON array of {prompt, choices, answer} for the custom topic. */
+    customBank: string
+  }
+  ai: {
+    /** Optional Gemini API key for cloud question generation. */
+    geminiApiKey: string
   }
   notifications: boolean
   theme: 'dark' | 'light'

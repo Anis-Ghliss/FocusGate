@@ -3,6 +3,10 @@ import { pickProblem } from './leetcode/problems'
 import { hasMatchingAccepted, ManualVerifier, SubmissionVerifier } from './leetcode/verifier'
 import { QuizProvider, QUIZ_SIZE } from './quiz'
 import { buildQuiz, mathQuestion, parseCustomBank } from './quiz/questions'
+import { generateFromChain, parseModelOutput, shuffleChoices } from './quiz/sources'
+import type { QuestionSource } from './quiz/sources'
+import { popBatch, pushBatch, MAX_BATCHES } from './quiz/cache'
+import { DEFAULT_SETTINGS } from '@/storage'
 import type { ChallengeSession } from './types'
 
 describe('LeetCode problem picker', () => {
@@ -130,8 +134,14 @@ describe('quiz', () => {
     }
   })
 
+  const testProvider = () =>
+    new QuizProvider({
+      loadSettings: async () => DEFAULT_SETTINGS,
+      obtain: async () => ({ questions: buildQuiz('trivia', 'easy', QUIZ_SIZE), origin: 'static' }),
+    })
+
   it('grades: 4/5 passes, 3/5 fails', async () => {
-    const provider = new QuizProvider('trivia')
+    const provider = testProvider()
     const session = await provider.start({ difficulty: 'easy', categories: ['random'] })
     const questions = session.meta.questions as { answer: number }[]
     expect(questions).toHaveLength(QUIZ_SIZE)
@@ -159,5 +169,82 @@ describe('quiz', () => {
     const qs = buildQuiz('vocabulary', 'easy', 50)
     expect(qs.length).toBeLessThanOrEqual(50)
     expect(qs.length).toBeGreaterThan(0)
+  })
+})
+
+describe('parseModelOutput', () => {
+  const good = JSON.stringify([
+    { prompt: 'q1', choices: ['a', 'b', 'c', 'd'], answer: 2 },
+    { prompt: 'q2', choices: ['a', 'b', 'c', 'd'], answer: 0 },
+  ])
+
+  it('extracts JSON even when wrapped in fences or prose', () => {
+    const qs = parseModelOutput('Here you go:\n```json\n' + good + '\n```\nEnjoy!', 2)
+    expect(qs).toHaveLength(2)
+  })
+
+  it('re-shuffling keeps the answer index pointing at the correct choice', () => {
+    const q = { prompt: 'q', choices: ['right', 'w1', 'w2', 'w3'], answer: 0 }
+    for (let seed = 0; seed < 10; seed++) {
+      let n = seed
+      const rand = () => ((n = (n * 9301 + 49297) % 233280) / 233280)
+      const shuffled = shuffleChoices(q, rand)
+      expect(shuffled.choices[shuffled.answer]).toBe('right')
+    }
+  })
+
+  it('throws when the model produces too few valid questions', () => {
+    const partial = JSON.stringify([
+      { prompt: 'ok', choices: ['a', 'b', 'c', 'd'], answer: 1 },
+      { prompt: 'broken', choices: ['a'], answer: 7 },
+    ])
+    expect(() => parseModelOutput(partial, 2)).toThrow(/1\/2/)
+    expect(() => parseModelOutput('no json here', 2)).toThrow(/No JSON array/)
+    expect(() => parseModelOutput('[not valid json]', 2)).toThrow(/not valid JSON/)
+  })
+})
+
+describe('generateFromChain', () => {
+  const qs = buildQuiz('trivia', 'easy', 5)
+  const src = (id: string, opts: { available?: boolean; fail?: boolean } = {}): QuestionSource => ({
+    id,
+    available: async () => opts.available ?? true,
+    generate: async () => {
+      if (opts.fail) throw new Error('boom')
+      return qs
+    },
+  })
+  const req = { topic: 'trivia', difficulty: 'easy', count: 5 } as const
+
+  it('skips unavailable and failing sources, returns the first that works', async () => {
+    const result = await generateFromChain(req, [
+      src('off', { available: false }),
+      src('broken', { fail: true }),
+      src('works'),
+    ])
+    expect(result?.sourceId).toBe('works')
+    expect(result?.questions).toHaveLength(5)
+  })
+
+  it('returns null when every source fails', async () => {
+    expect(await generateFromChain(req, [src('a', { fail: true }), src('b', { available: false })])).toBeNull()
+  })
+})
+
+describe('quiz cache transitions', () => {
+  const batch = buildQuiz('trivia', 'easy', 5)
+
+  it('push/pop is FIFO and capped', () => {
+    let cache = pushBatch({}, 'trivia:easy', batch)
+    cache = pushBatch(cache, 'trivia:easy', batch)
+    cache = pushBatch(cache, 'trivia:easy', batch) // over cap: dropped
+    expect(cache['trivia:easy']).toHaveLength(MAX_BATCHES)
+    const popped = popBatch(cache, 'trivia:easy')
+    expect(popped.batch).toHaveLength(5)
+    expect(popped.cache['trivia:easy']).toHaveLength(MAX_BATCHES - 1)
+  })
+
+  it('pop on an empty key returns null', () => {
+    expect(popBatch({}, 'vocabulary:hard').batch).toBeNull()
   })
 })

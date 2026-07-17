@@ -5,6 +5,8 @@ import { getProvider, registerDefaults } from '@/providers/registry'
 import { finishCooldown, queryStatus, startCooldown, useEmergency } from '@/lib/messages'
 import { useAppState, useNow, useSettings, useTheme } from '@/hooks/useChromeData'
 import { activeCooldown, emergencyRemaining, finishedCooldown } from '@/core/sessions'
+import { warmQuiz } from '@/providers/quiz/service'
+import { QUIZ_SIZE } from '@/providers/quiz'
 import { formatDuration } from '@/core/time'
 import { useFlow } from './store'
 import { ChoiceScreen } from './views/ChoiceScreen'
@@ -57,6 +59,12 @@ export default function App() {
 
   const running = activeCooldown(appState, PATTERN, now)
   const cooldown = running ?? finishedCooldown(appState, PATTERN, now)
+
+  // Pre-generate AI quiz questions (and trigger the on-device model download
+  // if needed) so choosing the quiz never waits on a model.
+  useEffect(() => {
+    if (loaded) warmQuiz(settings, settings.challenge.difficulty, QUIZ_SIZE)
+  }, [loaded, settings])
 
   const handleChooseChallenge = async (provider: ChallengeProvider) => {
     const session = await provider.start(settings.challenge)
