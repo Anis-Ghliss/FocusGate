@@ -4,7 +4,8 @@ import { useSettings } from '@/hooks/useChromeData'
 import { setSettings } from '@/storage'
 import { normalizePattern } from '@/core/matcher'
 import { parseCustomBank } from '@/providers/quiz/questions'
-import { BuiltinAISource } from '@/providers/quiz/sources'
+import { BuiltinAISource, diagnoseChain, sourceChain } from '@/providers/quiz/sources'
+import type { SourceDiagnostic } from '@/providers/quiz/sources'
 import type { BuiltinAvailability } from '@/providers/quiz/sources/builtin'
 
 const CATEGORIES: Category[] = ['arrays', 'dp', 'graphs', 'trees', 'strings', 'random']
@@ -251,6 +252,7 @@ export function SettingsPage() {
             onChange={(e) => save({ ai: { ...settings.ai, geminiApiKey: e.target.value } })}
           />
         </div>
+        <AITester settings={settings} />
       </Section>
 
       <Section title="Emergency unlock">
@@ -314,6 +316,58 @@ export function SettingsPage() {
           />
         </div>
       </Section>
+    </div>
+  )
+}
+
+function AITester({ settings }: { settings: Settings }) {
+  const [running, setRunning] = useState(false)
+  const [results, setResults] = useState<SourceDiagnostic[] | null>(null)
+
+  const run = async () => {
+    setRunning(true)
+    setResults(null)
+    try {
+      const topic = settings.quiz.topic === 'custom' || settings.quiz.topic === 'math'
+        ? 'trivia'
+        : settings.quiz.topic
+      setResults(
+        await diagnoseChain(
+          { topic, difficulty: settings.challenge.difficulty, count: 5 },
+          sourceChain(settings),
+        ),
+      )
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  const icon = { ok: '✓', skipped: '–', failed: '✕' }
+  const color = { ok: 'text-accent', skipped: 'text-zinc-500', failed: 'text-red-400' }
+  const names: Record<string, string> = { 'builtin-ai': 'On-device AI', gemini: 'Gemini API' }
+
+  return (
+    <div className="mt-5 border-t border-line pt-4">
+      <button className="btn-secondary" onClick={() => void run()} disabled={running}>
+        {running ? 'Testing… (can take ~30s)' : 'Test AI generation'}
+      </button>
+      {results && (
+        <ul className="mt-3 space-y-2 text-sm">
+          {results.map((r) => (
+            <li key={r.id}>
+              <span className={`mr-2 font-mono ${color[r.status]}`}>{icon[r.status]}</span>
+              <span className="text-zinc-300">{names[r.id] ?? r.id}</span>
+              <span className="ml-2 text-zinc-500">{r.detail}</span>
+              {r.sample && <p className="ml-6 mt-1 text-xs text-zinc-600">e.g. “{r.sample}”</p>}
+            </li>
+          ))}
+          {results.every((r) => r.status !== 'ok') && (
+            <li className="text-xs text-amber-400">
+              No AI source is working — quizzes will use the built-in question banks.
+            </li>
+          )}
+        </ul>
+      )}
     </div>
   )
 }

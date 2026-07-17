@@ -20,6 +20,46 @@ export interface GeneratedBatch {
   sourceId: string
 }
 
+export interface SourceDiagnostic {
+  id: string
+  status: 'ok' | 'skipped' | 'failed'
+  detail: string
+  sample?: string
+}
+
+/**
+ * Runs every source (no short-circuit) and reports what happened — powers
+ * the "Test AI generation" button in settings so "AI isn't working" is
+ * debuggable from inside the extension.
+ */
+export async function diagnoseChain(
+  req: GenerateRequest,
+  sources: QuestionSource[],
+): Promise<SourceDiagnostic[]> {
+  const out: SourceDiagnostic[] = []
+  for (const source of sources) {
+    try {
+      if (!(await source.available())) {
+        const state =
+          source instanceof BuiltinAISource ? await source.availabilityState() : 'not configured'
+        out.push({ id: source.id, status: 'skipped', detail: state })
+        continue
+      }
+      const t0 = Date.now()
+      const questions = await source.generate(req)
+      out.push({
+        id: source.id,
+        status: 'ok',
+        detail: `${questions.length} questions in ${((Date.now() - t0) / 1000).toFixed(1)}s`,
+        ...(questions[0] ? { sample: questions[0].prompt } : {}),
+      })
+    } catch (err) {
+      out.push({ id: source.id, status: 'failed', detail: String(err) })
+    }
+  }
+  return out
+}
+
 /** First available source that produces enough valid questions wins. */
 export async function generateFromChain(
   req: GenerateRequest,

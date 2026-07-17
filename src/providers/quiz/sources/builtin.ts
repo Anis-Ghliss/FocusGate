@@ -17,7 +17,21 @@ interface LMSession {
 
 interface LMStatic {
   availability(): Promise<string>
-  create(): Promise<LMSession>
+  create(options?: unknown): Promise<LMSession>
+}
+
+/**
+ * Some Chrome versions reject Nano sessions with a NotSupportedError
+ * ("untested language") unless the expected language is declared, while
+ * older ones don't know these options at all — so try with, then without.
+ */
+async function createSession(api: LMStatic): Promise<LMSession> {
+  const lang = { type: 'text', languages: ['en'] }
+  try {
+    return await api.create({ expectedInputs: [lang], expectedOutputs: [lang] })
+  } catch {
+    return await api.create()
+  }
 }
 
 function promptApi(): LMStatic | null {
@@ -60,29 +74,35 @@ export class BuiltinAISource implements QuestionSource {
   async requestDownload(): Promise<void> {
     const api = promptApi()
     if (!api) throw new Error('Prompt API unsupported in this browser')
-    const session = await api.create()
+    const session = await createSession(api)
     session.destroy?.()
   }
 
   async generate(req: GenerateRequest): Promise<QuizQuestion[]> {
     const api = promptApi()
     if (!api) throw new Error('Prompt API unavailable')
-    const session = await api.create()
-    try {
-      const text = await session.prompt(buildPrompt(req))
-      return parseModelOutput(text, req.count)
-    } finally {
-      session.destroy?.()
+    // Nano's JSON adherence is flaky; a fresh-session retry fixes most misses.
+    let lastError: unknown
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const session = await createSession(api)
+      try {
+        const text = await session.prompt(buildPrompt(req))
+        return parseModelOutput(text, req.count)
+      } catch (err) {
+        lastError = err
+      } finally {
+        session.destroy?.()
+      }
     }
+    throw lastError
   }
 
   /** Kicks off the on-device model download if it hasn't happened yet. */
   async warm(): Promise<void> {
     try {
       const api = promptApi()
-      if ((await api?.availability()) === 'downloadable') {
-        void api
-          ?.create()
+      if (api && (await api.availability()) === 'downloadable') {
+        void createSession(api)
           .then((s) => s.destroy?.())
           .catch(() => undefined)
       }
