@@ -5,6 +5,7 @@ import { setSettings } from '@/storage'
 import { normalizePattern } from '@/core/matcher'
 import { parseCustomBank } from '@/providers/quiz/questions'
 import { BuiltinAISource } from '@/providers/quiz/sources'
+import type { BuiltinAvailability } from '@/providers/quiz/sources/builtin'
 
 const CATEGORIES: Category[] = ['arrays', 'dp', 'graphs', 'trees', 'strings', 'random']
 const COOLDOWNS = [15, 30, 60, 90, 120]
@@ -318,24 +319,61 @@ export function SettingsPage() {
 }
 
 function OnDeviceStatus() {
-  const [status, setStatus] = useState<'checking' | 'available' | 'unavailable'>('checking')
+  const [status, setStatus] = useState<'checking' | BuiltinAvailability>('checking')
+  const [downloadError, setDownloadError] = useState<string | null>(null)
+  const source = useRef(new BuiltinAISource()).current
+
+  const refresh = () => void source.availabilityState().then(setStatus)
   useEffect(() => {
-    void new BuiltinAISource()
-      .available()
-      .then((ok) => setStatus(ok ? 'available' : 'unavailable'))
+    refresh()
+    const id = setInterval(refresh, 5000) // picks up download progress → available
+    return () => clearInterval(id)
   }, [])
-  const dot = { checking: 'bg-zinc-500', available: 'bg-accent', unavailable: 'bg-amber-400' }[status]
+
+  const startDownload = async () => {
+    setDownloadError(null)
+    try {
+      setStatus('downloading')
+      await source.requestDownload()
+      refresh()
+    } catch (err) {
+      setDownloadError(err instanceof Error ? err.message : String(err))
+      refresh()
+    }
+  }
+
+  const dot = {
+    checking: 'bg-zinc-500',
+    available: 'bg-accent',
+    downloadable: 'bg-amber-400',
+    downloading: 'bg-amber-400 animate-pulse',
+    unavailable: 'bg-red-400',
+    unsupported: 'bg-red-400',
+  }[status]
   const text = {
     checking: 'Checking on-device AI…',
-    available: 'On-device AI (Gemini Nano) is available in this browser.',
-    unavailable:
-      'On-device AI is not available in this browser — a Gemini API key or the built-in banks will be used.',
+    available: 'On-device AI (Gemini Nano) is ready.',
+    downloadable:
+      'On-device AI is supported, but the model (~2 GB, one time) hasn’t been downloaded yet.',
+    downloading: 'On-device model is downloading — this can take a few minutes.',
+    unavailable: 'On-device AI reports unavailable (device requirements not met).',
+    unsupported:
+      'This browser has no Prompt API (needs Chrome 138+). A Gemini API key or the built-in banks will be used.',
   }[status]
+
   return (
-    <p className="flex items-center gap-2 text-sm text-zinc-300">
-      <span className={`h-2 w-2 rounded-full ${dot}`} />
-      {text}
-    </p>
+    <div>
+      <p className="flex items-center gap-2 text-sm text-zinc-300">
+        <span className={`h-2 w-2 rounded-full ${dot}`} />
+        {text}
+      </p>
+      {status === 'downloadable' && (
+        <button className="btn-secondary mt-3" onClick={() => void startDownload()}>
+          Download on-device model
+        </button>
+      )}
+      {downloadError && <p className="mt-2 text-sm text-red-400">{downloadError}</p>}
+    </div>
   )
 }
 

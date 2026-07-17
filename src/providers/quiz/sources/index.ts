@@ -27,10 +27,16 @@ export async function generateFromChain(
 ): Promise<GeneratedBatch | null> {
   for (const source of sources) {
     try {
-      if (!(await source.available())) continue
+      if (!(await source.available())) {
+        console.info(`[FocusGate] quiz source "${source.id}" skipped: not available`)
+        continue
+      }
       return { questions: await source.generate(req), sourceId: source.id }
-    } catch {
-      continue // fall through to the next source
+    } catch (err) {
+      // Fall through to the next source, but leave a trace so "AI isn't
+      // working" is diagnosable from the page console.
+      console.warn(`[FocusGate] quiz source "${source.id}" failed:`, err)
+      continue
     }
   }
   return null

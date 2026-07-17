@@ -27,15 +27,41 @@ function promptApi(): LMStatic | null {
   return ai?.languageModel ?? null
 }
 
+export type BuiltinAvailability =
+  | 'available'
+  | 'downloadable'
+  | 'downloading'
+  | 'unavailable'
+  | 'unsupported'
+
 export class BuiltinAISource implements QuestionSource {
   id = 'builtin-ai'
 
-  async available(): Promise<boolean> {
+  /** Raw state, for diagnostics UI. 'unsupported' = this browser has no Prompt API. */
+  async availabilityState(): Promise<BuiltinAvailability> {
+    const api = promptApi()
+    if (!api) return 'unsupported'
     try {
-      return (await promptApi()?.availability()) === 'available'
+      return (await api.availability()) as BuiltinAvailability
     } catch {
-      return false
+      return 'unavailable'
     }
+  }
+
+  async available(): Promise<boolean> {
+    return (await this.availabilityState()) === 'available'
+  }
+
+  /**
+   * Starts the one-time on-device model download. Chrome only permits this
+   * from a user gesture, so it must be called from a click handler — the
+   * background warm() cannot start it, only resume/complete it.
+   */
+  async requestDownload(): Promise<void> {
+    const api = promptApi()
+    if (!api) throw new Error('Prompt API unsupported in this browser')
+    const session = await api.create()
+    session.destroy?.()
   }
 
   async generate(req: GenerateRequest): Promise<QuizQuestion[]> {
