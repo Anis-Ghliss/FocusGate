@@ -3,7 +3,8 @@ import { pickProblem } from './leetcode/problems'
 import { hasMatchingAccepted, ManualVerifier, SubmissionVerifier } from './leetcode/verifier'
 import { QuizProvider, QUIZ_SIZE } from './quiz'
 import { buildQuiz, mathQuestion, parseCustomBank } from './quiz/questions'
-import { generateFromChain, parseModelOutput, shuffleChoices } from './quiz/sources'
+import { GeminiCloudSource, generateFromChain, parseModelOutput, shuffleChoices } from './quiz/sources'
+import { pickModel } from './quiz/sources/gemini'
 import type { QuestionSource } from './quiz/sources'
 import { popBatch, pushBatch, MAX_BATCHES } from './quiz/cache'
 import { DEFAULT_SETTINGS } from '@/storage'
@@ -228,6 +229,62 @@ describe('generateFromChain', () => {
 
   it('returns null when every source fails', async () => {
     expect(await generateFromChain(req, [src('a', { fail: true }), src('b', { available: false })])).toBeNull()
+  })
+})
+
+describe('GeminiCloudSource model discovery', () => {
+  const questions = JSON.stringify(buildQuiz('trivia', 'easy', 5))
+  const models = (...names: string[]) => ({
+    models: names.map((n) => ({
+      name: `models/${n}`,
+      supportedGenerationMethods: ['generateContent'],
+    })),
+  })
+
+  it('pickModel prefers the latest alias, then newest plain flash', () => {
+    expect(pickModel(['gemini-2.5-flash', 'gemini-flash-latest'])).toBe('gemini-flash-latest')
+    expect(
+      pickModel(['gemini-2.5-flash-image', 'gemini-2.5-flash', 'gemini-3-flash', 'gemini-2.5-flash-lite']),
+    ).toBe('gemini-3-flash')
+    expect(pickModel([])).toBeNull()
+  })
+
+  it('discovers a model via ListModels and uses it', async () => {
+    const calls: string[] = []
+    const source = new GeminiCloudSource('key', (async (url: RequestInfo | URL) => {
+      calls.push(String(url))
+      if (String(url).includes('/models?')) {
+        return new Response(JSON.stringify(models('gemini-3-flash', 'embedding-001')), { status: 200 })
+      }
+      return new Response(
+        JSON.stringify({ candidates: [{ content: { parts: [{ text: questions }] } }] }),
+        { status: 200 },
+      )
+    }) as typeof fetch)
+    const qs = await source.generate({ topic: 'trivia', difficulty: 'easy', count: 5 })
+    expect(qs).toHaveLength(5)
+    expect(calls[1]).toContain('gemini-3-flash:generateContent')
+  })
+
+  it('re-discovers once when the model 404s (retired id)', async () => {
+    let listCalls = 0
+    let genCalls = 0
+    const source = new GeminiCloudSource('key', (async (url: RequestInfo | URL) => {
+      if (String(url).includes('/models?')) {
+        listCalls++
+        return new Response(JSON.stringify(models('gemini-3-flash')), { status: 200 })
+      }
+      genCalls++
+      if (genCalls === 1) return new Response('not found', { status: 404 })
+      return new Response(
+        JSON.stringify({ candidates: [{ content: { parts: [{ text: questions }] } }] }),
+        { status: 200 },
+      )
+    }) as typeof fetch)
+    const qs = await source.generate({ topic: 'trivia', difficulty: 'easy', count: 5 })
+    expect(qs).toHaveLength(5)
+    expect(listCalls).toBe(2)
+    expect(genCalls).toBe(2)
   })
 })
 
