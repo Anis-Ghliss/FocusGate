@@ -1,6 +1,5 @@
 import type { ChallengeProvider } from './types'
 import { LeetCodeProvider } from './leetcode'
-import { QuizProvider } from './quiz'
 import { StudyProvider } from './study'
 
 /**
@@ -23,8 +22,12 @@ export function allProviders(): ChallengeProvider[] {
   return [...registry.values()]
 }
 
+/**
+ * The gate offers LeetCode and AI study sessions. QuizProvider
+ * (src/providers/quiz) remains an available plugin — register it here to
+ * bring the quick quiz back.
+ */
 export function registerDefaults(): void {
   registerProvider(new LeetCodeProvider())
-  registerProvider(new QuizProvider())
   registerProvider(new StudyProvider())
 }

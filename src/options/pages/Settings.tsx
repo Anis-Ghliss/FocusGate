@@ -3,7 +3,6 @@ import type { Category, Difficulty, Settings } from '@/types'
 import { useSettings } from '@/hooks/useChromeData'
 import { setSettings } from '@/storage'
 import { normalizePattern } from '@/core/matcher'
-import { parseBank } from '@/providers/quiz/questions'
 import { diagnoseChain, sourceChain } from '@/providers/quiz/sources'
 import type { SourceDiagnostic } from '@/providers/quiz/sources'
 import type { CapturedError } from '@/lib/errorReporter'
@@ -111,7 +110,7 @@ export function SettingsPage() {
               }
             >
               <option value="leetcode">LeetCode problem</option>
-              <option value="quiz">Quick quiz</option>
+              <option value="study">Study session</option>
             </select>
           </div>
           <div>
@@ -137,26 +136,6 @@ export function SettingsPage() {
             subjects={settings.quiz.subjects}
             onChange={(subjects) => save({ quiz: { ...settings.quiz, subjects } })}
           />
-        </div>
-        <div className="mt-4">
-          <span className="label">
-            My quiz deck — one question per line ({parseBank(settings.quiz.customBank).length}{' '}
-            valid)
-          </span>
-          <textarea
-            className="input h-32 font-mono text-xs"
-            placeholder={
-              'What does CSS stand for? | Cascading Style Sheets | Computer Style System | Creative Style Sheets\n' +
-              'Capital of Japan? | Tokyo | Kyoto | Osaka'
-            }
-            value={settings.quiz.customBank}
-            onChange={(e) => save({ quiz: { ...settings.quiz, customBank: e.target.value } })}
-          />
-          <p className="mt-1.5 text-xs text-zinc-600">
-            Format: question | correct answer | wrong answer | wrong answer… — the first answer is
-            the right one; choices are shuffled at quiz time. Pick “My questions” as the topic when
-            starting a quiz. (JSON question banks are also accepted.)
-          </p>
         </div>
         <div className="mt-4">
           <span className="label">Categories</span>

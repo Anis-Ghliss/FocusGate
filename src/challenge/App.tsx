@@ -5,15 +5,10 @@ import { getProvider, registerDefaults } from '@/providers/registry'
 import { finishCooldown, queryStatus, startCooldown, useEmergency } from '@/lib/messages'
 import { useAppState, useNow, useSettings, useTheme } from '@/hooks/useChromeData'
 import { activeCooldown, emergencyRemaining, finishedCooldown } from '@/core/sessions'
-import { warmQuiz } from '@/providers/quiz/service'
-import { QUIZ_SIZE } from '@/providers/quiz'
 import { formatDuration } from '@/core/time'
-import type { QuizTopic } from '@/types'
-import { QuizProvider } from '@/providers/quiz'
 import { StudyProvider } from '@/providers/study'
 import { useFlow } from './store'
 import { ChoiceScreen } from './views/ChoiceScreen'
-import { TopicScreen } from './views/TopicScreen'
 import { SubjectScreen } from './views/SubjectScreen'
 import { ChallengeScreen } from './views/ChallengeScreen'
 import { CooldownScreen } from './views/CooldownScreen'
@@ -35,18 +30,8 @@ export default function App() {
   const { value: settings, loaded } = useSettings()
   const { value: appState } = useAppState()
   const now = useNow()
-  const {
-    step,
-    session,
-    quizTopic,
-    studySubject,
-    error,
-    setStep,
-    setSession,
-    setQuizTopic,
-    setStudySubject,
-    setError,
-  } = useFlow()
+  const { step, session, studySubject, error, setStep, setSession, setStudySubject, setError } =
+    useFlow()
   useTheme(settings.theme)
 
   const siteName = useMemo(() => PATTERN.replace(/^\*\./, ''), [])
@@ -76,19 +61,9 @@ export default function App() {
   const running = activeCooldown(appState, PATTERN, now)
   const cooldown = running ?? finishedCooldown(appState, PATTERN, now)
 
-  // Pre-generate AI quiz questions (and trigger the on-device model download
-  // if needed) so choosing the quiz never waits on a model.
-  useEffect(() => {
-    if (loaded) warmQuiz(settings, settings.challenge.difficulty, QUIZ_SIZE)
-  }, [loaded, settings])
-
   const handleChooseChallenge = async (provider: ChallengeProvider) => {
-    if (provider.id === 'quiz') {
-      setStep('topic') // quiz topic is chosen at the moment of use
-      return
-    }
     if (provider.id === 'study') {
-      setStep('subject')
+      setStep('subject') // the subject is chosen at the moment of use
       return
     }
     const session = await provider.start(settings.challenge)
@@ -100,14 +75,6 @@ export default function App() {
     const provider = getProvider('study') as StudyProvider
     const session = await provider.start(settings.challenge, subject)
     setStudySubject(subject)
-    setSession(session)
-    setStep('challenge')
-  }
-
-  const handleTopicPick = async (topic: QuizTopic) => {
-    const provider = getProvider('quiz') as QuizProvider
-    const session = await provider.start(settings.challenge, topic)
-    setQuizTopic(topic)
     setSession(session)
     setStep('challenge')
   }
@@ -157,16 +124,6 @@ export default function App() {
             </motion.div>
           )}
 
-          {step === 'topic' && (
-            <motion.div key="topic" {...fade}>
-              <TopicScreen
-                settings={settings}
-                onPick={handleTopicPick}
-                onBack={() => setStep('choice')}
-              />
-            </motion.div>
-          )}
-
           {step === 'subject' && (
             <motion.div key="subject" {...fade}>
               <SubjectScreen
@@ -186,23 +143,13 @@ export default function App() {
                 pattern={PATTERN}
                 target={TARGET}
                 onSolved={goToTarget}
-                onBack={() =>
-                  setStep(
-                    session.providerId === 'quiz'
-                      ? 'topic'
-                      : session.providerId === 'study'
-                        ? 'subject'
-                        : 'choice',
-                  )
-                }
+                onBack={() => setStep(session.providerId === 'study' ? 'subject' : 'choice')}
                 onRetry={async () => {
                   const provider = getProvider(session.providerId)!
                   setSession(
-                    provider instanceof QuizProvider
-                      ? await provider.start(settings.challenge, quizTopic ?? 'trivia')
-                      : provider instanceof StudyProvider
-                        ? await provider.start(settings.challenge, studySubject ?? 'general knowledge')
-                        : await provider.start(settings.challenge),
+                    provider instanceof StudyProvider
+                      ? await provider.start(settings.challenge, studySubject ?? 'System design')
+                      : await provider.start(settings.challenge),
                   )
                 }}
               />
