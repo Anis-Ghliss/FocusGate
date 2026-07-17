@@ -55,4 +55,67 @@
     background-position: right 0.75rem center;
     background-size: 1rem 1rem;
   }
+  /* Removable tag (blocked sites, study subjects). */
+  .chip {
+    @apply inline-flex items-center gap-2 rounded-full border border-line bg-surface-overlay px-3 py-1 text-sm text-zinc-300;
+  }
+  html.light .chip {
+    @apply border-zinc-300 bg-zinc-100 text-zinc-700;
+  }
+  /* Toggleable pill (challenge categories). */
+  .pill-toggle {
+    @apply rounded-full border border-line px-3 py-1 text-sm text-zinc-500 transition-colors hover:text-zinc-300;
+  }
+  html.light .pill-toggle {
+    @apply border-zinc-300 hover:text-zinc-800;
+  }
+  .pill-toggle-on {
+    @apply border-accent/60 bg-accent/10 text-accent hover:text-accent;
+  }
+  html.light .pill-toggle-on {
+    @apply border-emerald-600/50 bg-emerald-50 text-emerald-700 hover:text-emerald-700;
+  }
+  /* Switch track; the knob is styled inline (white in both themes). */
+  .switch {
+    @apply flex h-6 w-10 items-center rounded-full border px-0.5 transition-colors;
+  }
+  .switch-on {
+    @apply border-accent bg-accent;
+  }
+  .switch-off {
+    @apply border-line bg-surface-overlay;
+  }
+  html.light .switch-off {
+    @apply border-zinc-300 bg-zinc-200;
+  }
+
+  /* Light-theme remap: the app is authored dark-first with zinc utilities;
+     these flips keep every page readable in light mode without per-element
+     overrides. Component classes (.chip, .card, …) carry their own. */
+  html.light .text-zinc-50,
+  html.light .text-zinc-100 {
+    @apply text-zinc-900;
+  }
+  html.light .text-zinc-200,
+  html.light .text-zinc-300 {
+    @apply text-zinc-700;
+  }
+  html.light .text-zinc-400 {
+    @apply text-zinc-600;
+  }
+  html.light .bg-surface {
+    @apply bg-zinc-100;
+  }
+  html.light .bg-surface-raised {
+    @apply bg-white;
+  }
+  html.light .bg-surface-overlay {
+    @apply bg-zinc-200;
+  }
+  html.light .border-line {
+    @apply border-zinc-300;
+  }
+  html.light .text-accent {
+    @apply text-emerald-700;
+  }
 }

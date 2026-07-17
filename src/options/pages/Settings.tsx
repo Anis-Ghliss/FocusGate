@@ -66,10 +66,7 @@ export function SettingsPage() {
       <Section title="Blocked sites">
         <div className="flex flex-wrap gap-2">
           {settings.blockedPatterns.map((p) => (
-            <span
-              key={p}
-              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-overlay px-3 py-1 text-sm text-zinc-300"
-            >
+            <span key={p} className="chip">
               {p}
               <button
                 aria-label={`Remove ${p}`}
@@ -151,11 +148,7 @@ export function SettingsPage() {
                       : [...settings.challenge.categories, cat]
                     save({ challenge: { ...settings.challenge, categories } })
                   }}
-                  className={`rounded-full border px-3 py-1 text-sm transition-colors ${
-                    active
-                      ? 'border-accent/60 bg-accent/10 text-accent'
-                      : 'border-line text-zinc-500 hover:text-zinc-300'
-                  }`}
+                  className={active ? 'pill-toggle pill-toggle-on' : 'pill-toggle'}
                 >
                   {cat}
                 </button>
@@ -321,10 +314,7 @@ function SubjectsEditor({
     <div>
       <div className="flex flex-wrap gap-2">
         {subjects.map((s) => (
-          <span
-            key={s}
-            className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-overlay px-3 py-1 text-sm text-zinc-300"
-          >
+          <span key={s} className="chip">
             {s}
             <button
               aria-label={`Remove ${s}`}
@@ -471,9 +461,7 @@ function Toggle({
         role="switch"
         aria-checked={checked}
         onClick={() => onChange(!checked)}
-        className={`flex h-6 w-10 items-center rounded-full border px-0.5 transition-colors ${
-          checked ? 'border-accent bg-accent' : 'border-line bg-surface-overlay'
-        }`}
+        className={`switch ${checked ? 'switch-on' : 'switch-off'}`}
       >
         <span
           className={`h-[18px] w-[18px] shrink-0 rounded-full bg-white shadow transition-transform ${
