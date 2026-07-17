@@ -103,18 +103,75 @@ export function isoDate(now: number): string {
   return `${d.getFullYear()}-${m}-${day}`
 }
 
-export function emergencyRemaining(
-  state: AppState,
-  perDay: number,
-  now: number,
-): number {
-  const today = isoDate(now)
-  const used = state.emergency.date === today ? state.emergency.used : 0
-  return Math.max(0, perDay - used)
+// ---------------------------------------------------------------------------
+// Emergency tokens.
+//
+// Emergencies are a scarce earned currency, not a daily allowance: you start
+// with one, spending decrements it permanently, and you earn more only by
+// sustaining a productive streak. Loss aversion then works for the product —
+// you think twice before spending something you sweated for.
+// ---------------------------------------------------------------------------
+
+export const EMERGENCY_START = 1
+export const EMERGENCY_CAP = 3
+/** Every N-day streak milestone (3, 6, 9…) awards one token. */
+export const EMERGENCY_STREAK_STEP = 3
+
+/** Legacy state (pre-token model) lacks `tokens`; default it to the starting grant. */
+export function emergencyBalance(state: AppState): number {
+  const tokens = state.emergency.tokens ?? EMERGENCY_START
+  return Math.max(0, Math.min(EMERGENCY_CAP, tokens))
 }
 
-export function useEmergency(state: AppState, now: number): AppState {
-  const today = isoDate(now)
-  const used = state.emergency.date === today ? state.emergency.used : 0
-  return { ...state, emergency: { date: today, used: used + 1 } }
+function streakAwarded(state: AppState): number {
+  return state.emergency.streakAwarded ?? 0
+}
+
+export function canUseEmergency(state: AppState, enabled: boolean): boolean {
+  return enabled && emergencyBalance(state) > 0
+}
+
+export function spendEmergency(state: AppState): AppState {
+  return {
+    ...state,
+    emergency: {
+      tokens: Math.max(0, emergencyBalance(state) - 1),
+      streakAwarded: streakAwarded(state),
+    },
+  }
+}
+
+/** Days of streak still needed to reach the next token (capped separately). */
+export function emergencyDaysToNext(streak: number): number {
+  return EMERGENCY_STREAK_STEP - (streak % EMERGENCY_STREAK_STEP)
+}
+
+/**
+ * Grants tokens for streak milestones newly crossed. `streakAwarded` remembers
+ * the highest milestone already paid out for the current run; if the streak
+ * resets and climbs again, a fresh run can earn the milestone anew. Capped at
+ * EMERGENCY_CAP.
+ */
+export function awardEmergencyForStreak(state: AppState, streak: number): AppState {
+  const prevAwarded = streakAwarded(state)
+  // A streak shorter than the last award point means the run reset; let the
+  // new run earn from scratch.
+  const base = streak < prevAwarded ? 0 : prevAwarded
+  const milestone = Math.floor(streak / EMERGENCY_STREAK_STEP) * EMERGENCY_STREAK_STEP
+
+  if (milestone > base) {
+    const earned = (milestone - base) / EMERGENCY_STREAK_STEP
+    return {
+      ...state,
+      emergency: {
+        tokens: Math.min(EMERGENCY_CAP, emergencyBalance(state) + earned),
+        streakAwarded: milestone,
+      },
+    }
+  }
+  // No new milestone, but record a reset so the next run isn't blocked.
+  if (streak < prevAwarded) {
+    return { ...state, emergency: { tokens: emergencyBalance(state), streakAwarded: 0 } }
+  }
+  return state
 }

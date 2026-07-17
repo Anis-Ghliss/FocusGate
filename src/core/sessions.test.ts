@@ -3,19 +3,27 @@ import type { AppState } from '@/types'
 import {
   activeCooldown,
   activeUnlock,
+  awardEmergencyForStreak,
+  canUseEmergency,
   dropSessionUnlocks,
-  emergencyRemaining,
+  emergencyBalance,
+  emergencyDaysToNext,
+  EMERGENCY_CAP,
   finishedCooldown,
   grantUnlock,
   pruneState,
+  spendEmergency,
   startCooldown,
-  useEmergency,
 } from './sessions'
 
 const T0 = 1_700_000_000_000
 const MIN = 60_000
 
-const empty = (): AppState => ({ cooldowns: {}, unlocks: {}, emergency: { date: '', used: 0 } })
+const empty = (): AppState => ({
+  cooldowns: {},
+  unlocks: {},
+  emergency: { tokens: 1, streakAwarded: 0 },
+})
 
 describe('cooldowns', () => {
   it('starts and reports remaining time', () => {
@@ -64,13 +72,56 @@ describe('unlocks', () => {
   })
 })
 
-describe('emergency unlocks', () => {
-  it('counts per calendar day', () => {
+describe('emergency tokens', () => {
+  it('spends a token permanently (no daily refill)', () => {
     let s = empty()
-    expect(emergencyRemaining(s, 1, T0)).toBe(1)
-    s = useEmergency(s, T0)
-    expect(emergencyRemaining(s, 1, T0)).toBe(0)
-    // next day resets
-    expect(emergencyRemaining(s, 1, T0 + 24 * 60 * MIN)).toBe(1)
+    expect(emergencyBalance(s)).toBe(1)
+    expect(canUseEmergency(s, true)).toBe(true)
+    s = spendEmergency(s)
+    expect(emergencyBalance(s)).toBe(0)
+    expect(canUseEmergency(s, true)).toBe(false)
+    // no calendar reset — still zero the next day
+    expect(emergencyBalance(s)).toBe(0)
+  })
+
+  it('respects the enabled flag', () => {
+    expect(canUseEmergency(empty(), false)).toBe(false)
+  })
+
+  it('defaults legacy state (no tokens field) to the starting grant', () => {
+    const legacy = { cooldowns: {}, unlocks: {}, emergency: { date: '', used: 3 } } as unknown as AppState
+    expect(emergencyBalance(legacy)).toBe(1)
+  })
+
+  it('awards a token at each 3-day streak milestone, capped', () => {
+    let s = { ...empty(), emergency: { tokens: 0, streakAwarded: 0 } }
+    s = awardEmergencyForStreak(s, 1)
+    expect(emergencyBalance(s)).toBe(0) // not yet
+    s = awardEmergencyForStreak(s, 3)
+    expect(emergencyBalance(s)).toBe(1) // milestone 3
+    s = awardEmergencyForStreak(s, 4)
+    expect(emergencyBalance(s)).toBe(1) // no double-award mid-milestone
+    s = awardEmergencyForStreak(s, 6)
+    expect(emergencyBalance(s)).toBe(2) // milestone 6
+    s = awardEmergencyForStreak(s, 9)
+    s = awardEmergencyForStreak(s, 12)
+    expect(emergencyBalance(s)).toBe(EMERGENCY_CAP) // capped at 3
+  })
+
+  it('lets a fresh streak run earn the milestone again after a reset', () => {
+    let s = { ...empty(), emergency: { tokens: 0, streakAwarded: 0 } }
+    s = awardEmergencyForStreak(s, 3)
+    s = spendEmergency(s) // back to 0 tokens, streakAwarded still 3
+    // streak breaks, then climbs again
+    s = awardEmergencyForStreak(s, 1) // reset detected
+    s = awardEmergencyForStreak(s, 3)
+    expect(emergencyBalance(s)).toBe(1)
+  })
+
+  it('reports days remaining to the next token', () => {
+    expect(emergencyDaysToNext(0)).toBe(3)
+    expect(emergencyDaysToNext(1)).toBe(2)
+    expect(emergencyDaysToNext(2)).toBe(1)
+    expect(emergencyDaysToNext(3)).toBe(3)
   })
 })

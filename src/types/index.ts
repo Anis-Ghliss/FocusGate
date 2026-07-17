@@ -20,7 +20,6 @@ export interface Settings {
   unlockMinutes: number
   emergency: {
     enabled: boolean
-    perDay: number
   }
   quiz: {
     /** User's own deck: one "question | correct | wrong | wrong…" per line (JSON also accepted). */
@@ -57,9 +56,10 @@ export interface AppState {
   /** Keyed by blocked pattern. */
   unlocks: Record<string, Unlock>
   emergency: {
-    /** ISO date (YYYY-MM-DD) the counter applies to. */
-    date: string
-    used: number
+    /** Current earned token balance (starts at 1, capped). */
+    tokens: number
+    /** Highest streak milestone already paid out for the current run. */
+    streakAwarded: number
   }
 }
 

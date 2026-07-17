@@ -3,8 +3,15 @@ import { AnimatePresence, motion } from 'framer-motion'
 import type { ChallengeProvider } from '@/providers/types'
 import { getProvider, registerDefaults } from '@/providers/registry'
 import { finishCooldown, queryStatus, startCooldown, useEmergency } from '@/lib/messages'
-import { useAppState, useNow, useSettings, useTheme } from '@/hooks/useChromeData'
-import { activeCooldown, emergencyRemaining, finishedCooldown } from '@/core/sessions'
+import { useAppState, useNow, useSettings, useStats, useTheme } from '@/hooks/useChromeData'
+import {
+  activeCooldown,
+  emergencyBalance,
+  emergencyDaysToNext,
+  EMERGENCY_CAP,
+  finishedCooldown,
+} from '@/core/sessions'
+import { currentStreak } from '@/core/stats'
 import { formatDuration } from '@/core/time'
 import { StudyProvider } from '@/providers/study'
 import { useFlow } from './store'
@@ -29,6 +36,7 @@ const fade = {
 export default function App() {
   const { value: settings, loaded } = useSettings()
   const { value: appState } = useAppState()
+  const { value: stats } = useStats()
   const now = useNow()
   const { step, session, studySubject, error, setStep, setSession, setStudySubject, setError } =
     useFlow()
@@ -87,7 +95,7 @@ export default function App() {
   const handleEmergency = async () => {
     const res = await useEmergency(PATTERN, TARGET)
     if (res.granted) goToTarget()
-    else setError(res.reason === 'exhausted' ? 'No emergency unlocks left today.' : 'Emergency unlock is disabled.')
+    else setError(res.reason === 'exhausted' ? 'No emergency unlocks saved.' : 'Emergency unlock is disabled.')
   }
 
   const handleCooldownDone = async () => {
@@ -95,9 +103,8 @@ export default function App() {
     if (res.granted) goToTarget()
   }
 
-  const emergencyLeft = settings.emergency.enabled
-    ? emergencyRemaining(appState, settings.emergency.perDay, now)
-    : 0
+  const emergencyTokens = settings.emergency.enabled ? emergencyBalance(appState) : 0
+  const streak = currentStreak(stats, now)
 
   return (
     <div className="flex min-h-screen items-center justify-center p-6">
@@ -114,7 +121,11 @@ export default function App() {
               <ChoiceScreen
                 siteName={siteName}
                 settings={settings}
-                emergencyLeft={emergencyLeft}
+                emergency={{
+                  tokens: emergencyTokens,
+                  atCap: emergencyTokens >= EMERGENCY_CAP,
+                  daysToNext: emergencyDaysToNext(streak),
+                }}
                 cooldownRemaining={running ? running.endsAt - now : null}
                 onChallenge={handleChooseChallenge}
                 onWait={handleChooseWait}

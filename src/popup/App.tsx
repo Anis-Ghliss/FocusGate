@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
 import type { StatusResponse } from '@/types'
 import { queryStatus } from '@/lib/messages'
-import { useNow, useSettings, useStats, useTheme } from '@/hooks/useChromeData'
+import { useAppState, useNow, useSettings, useStats, useTheme } from '@/hooks/useChromeData'
 import { summarize } from '@/core/stats'
-import { isoDate } from '@/core/sessions'
+import { emergencyBalance, EMERGENCY_CAP, isoDate } from '@/core/sessions'
 import { formatCountdown, formatDuration } from '@/core/time'
 
 export default function App() {
   const { value: settings } = useSettings()
   const { value: stats } = useStats()
+  const { value: appState } = useAppState()
   const now = useNow()
   const [status, setStatus] = useState<StatusResponse | null>(null)
   const [tabHost, setTabHost] = useState<string>('')
@@ -79,6 +80,18 @@ export default function App() {
         <Stat label="Time saved" value={formatDuration(summary.timeSavedMs)} />
         <Stat label="Streak" value={`${summary.currentStreak}d`} />
       </div>
+
+      {settings.emergency.enabled && (
+        <div className="card mt-2 flex items-center justify-between p-3 text-sm">
+          <span className="text-zinc-400">Emergency unlocks</span>
+          <span className="tabular-nums text-accent">
+            {'★'.repeat(emergencyBalance(appState))}
+            <span className="text-zinc-700">
+              {'★'.repeat(Math.max(0, EMERGENCY_CAP - emergencyBalance(appState)))}
+            </span>
+          </span>
+        </div>
+      )}
     </div>
   )
 }

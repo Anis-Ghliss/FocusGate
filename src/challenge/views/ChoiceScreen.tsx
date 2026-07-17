@@ -3,10 +3,16 @@ import type { ChallengeProvider } from '@/providers/types'
 import { allProviders } from '@/providers/registry'
 import { formatCountdown, formatDuration } from '@/core/time'
 
+interface EmergencyInfo {
+  tokens: number
+  atCap: boolean
+  daysToNext: number
+}
+
 interface Props {
   siteName: string
   settings: Settings
-  emergencyLeft: number
+  emergency: EmergencyInfo
   error: string | null
   /** Set when a cooldown is already running: remaining ms. */
   cooldownRemaining: number | null
@@ -18,7 +24,7 @@ interface Props {
 export function ChoiceScreen({
   siteName,
   settings,
-  emergencyLeft,
+  emergency,
   error,
   cooldownRemaining,
   onChallenge,
@@ -87,14 +93,21 @@ export function ChoiceScreen({
         </button>
       </div>
 
-      {emergencyLeft > 0 && (
-        <button
-          onClick={onEmergency}
-          className="mt-6 w-full text-center text-xs text-zinc-600 underline-offset-4 transition-colors hover:text-zinc-400 hover:underline"
-        >
-          Emergency unlock ({emergencyLeft} left today)
-        </button>
-      )}
+      {settings.emergency.enabled &&
+        (emergency.tokens > 0 ? (
+          <button
+            onClick={onEmergency}
+            className="mt-6 w-full text-center text-xs text-zinc-600 underline-offset-4 transition-colors hover:text-zinc-400 hover:underline"
+          >
+            Use an emergency unlock ({emergency.tokens} saved
+            {emergency.atCap ? ', full' : ''})
+          </button>
+        ) : (
+          <p className="mt-6 text-center text-xs text-zinc-600">
+            No emergency unlocks saved — keep your streak going{' '}
+            {emergency.daysToNext} more day{emergency.daysToNext === 1 ? '' : 's'} to earn one.
+          </p>
+        ))}
       {error && <p className="mt-4 text-center text-sm text-red-400">{error}</p>}
     </div>
   )

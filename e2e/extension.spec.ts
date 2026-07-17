@@ -97,7 +97,7 @@ test.beforeAll(async () => {
         challenge: { providerId: 'quiz', difficulty: 'easy', categories: ['random'] },
         cooldownMinutes: 90,
         unlockMinutes: 30,
-        emergency: { enabled: true, perDay: 1 },
+        emergency: { enabled: true },
         quiz: { customBank: '', subjects: ['System design'] },
         ai: { geminiApiKey: 'e2e-test-key' },
         notifications: false,
@@ -167,27 +167,40 @@ test('user can switch from waiting to a challenge and back', async () => {
   await page.close()
 })
 
-test('emergency unlock grants access and expires the daily budget', async () => {
+test('emergency token grants access and is spent permanently', async () => {
   const page = await context.newPage()
   await page.goto(SITE, { waitUntil: 'commit' }).catch(() => {})
   await expect(page).toHaveURL(/challenge\.html/)
   // Cooldown from the previous test is still running; go back isn't needed —
-  // the emergency link only shows on the choice screen, so clear the cooldown.
+  // the emergency link only shows on the choice screen, so clear the cooldown
+  // and seed a single token.
   const id = await extensionId()
   await page.goto(`chrome-extension://${id}/options.html`)
   await page.evaluate(() =>
     chrome.storage.local.set({
-      'fg:state': { cooldowns: {}, unlocks: {}, emergency: { date: '', used: 0 } },
+      'fg:state': { cooldowns: {}, unlocks: {}, emergency: { tokens: 1, streakAwarded: 0 } },
     }),
   )
   await page.goto(SITE, { waitUntil: 'commit' }).catch(() => {})
   await expect(page).toHaveURL(/challenge\.html/)
-  await page.getByText(/Emergency unlock/).click()
+  await expect(page.getByText(/1 saved/)).toBeVisible()
+  await page.getByText(/Use an emergency unlock/).click()
   await expect(page).toHaveURL(SITE)
   await expect(page.locator('#doom')).toBeVisible()
   // While unlocked, navigation goes straight through.
   await page.goto(SITE)
   await expect(page.locator('#doom')).toBeVisible()
+
+  // With no tokens left, the gate shows the streak nudge, not the button.
+  await page.goto(`chrome-extension://${id}/options.html`)
+  await page.evaluate(() =>
+    chrome.storage.local.set({
+      'fg:state': { cooldowns: {}, unlocks: {}, emergency: { tokens: 0, streakAwarded: 0 } },
+    }),
+  )
+  await page.goto(SITE, { waitUntil: 'commit' }).catch(() => {})
+  await expect(page).toHaveURL(/challenge\.html/)
+  await expect(page.getByText(/keep your streak going/)).toBeVisible()
   await page.close()
 })
 
@@ -198,7 +211,7 @@ test('study session: scenario questions with AI-evaluated open answers', async (
   await page.goto(`chrome-extension://${id}/options.html`)
   await page.evaluate(() =>
     chrome.storage.local.set({
-      'fg:state': { cooldowns: {}, unlocks: {}, emergency: { date: '', used: 0 } },
+      'fg:state': { cooldowns: {}, unlocks: {}, emergency: { tokens: 1, streakAwarded: 0 } },
     }),
   )
   await page.goto(SITE, { waitUntil: 'commit' }).catch(() => {})

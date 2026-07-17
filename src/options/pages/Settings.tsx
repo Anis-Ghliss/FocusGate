@@ -1,8 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Category, Difficulty, Settings } from '@/types'
-import { useSettings } from '@/hooks/useChromeData'
+import { useAppState, useNow, useSettings, useStats } from '@/hooks/useChromeData'
 import { setSettings } from '@/storage'
 import { normalizePattern } from '@/core/matcher'
+import {
+  emergencyBalance,
+  emergencyDaysToNext,
+  EMERGENCY_CAP,
+  EMERGENCY_STREAK_STEP,
+} from '@/core/sessions'
+import { currentStreak } from '@/core/stats'
 import { diagnoseChain, sourceChain } from '@/providers/quiz/sources'
 import type { SourceDiagnostic } from '@/providers/quiz/sources'
 import type { CapturedError } from '@/lib/errorReporter'
@@ -226,32 +233,18 @@ export function SettingsPage() {
         <AITester settings={settings} />
       </Section>
 
-      <Section title="Emergency unlock">
+      <Section title="Emergency unlocks">
         <Toggle
           label="Allow emergency unlocks"
           checked={settings.emergency.enabled}
           onChange={(enabled) => save({ emergency: { ...settings.emergency, enabled } })}
         />
-        {settings.emergency.enabled && (
-          <div className="mt-3 max-w-40">
-            <span className="label">Per day</span>
-            <input
-              type="number"
-              min={1}
-              max={10}
-              className="input"
-              value={settings.emergency.perDay}
-              onChange={(e) =>
-                save({
-                  emergency: {
-                    ...settings.emergency,
-                    perDay: Math.max(1, Math.min(10, Number(e.target.value) || 1)),
-                  },
-                })
-              }
-            />
-          </div>
-        )}
+        <p className="mt-3 text-sm text-zinc-500">
+          Emergencies are earned, not free: you start with one, spending it uses it up, and you
+          bank another every {EMERGENCY_STREAK_STEP}-day productive streak (a day counts when you
+          solve a challenge or complete a cooldown). Up to {EMERGENCY_CAP} can be saved.
+        </p>
+        {settings.emergency.enabled && <EmergencyStatus />}
       </Section>
 
       <Section title="Diagnostics">
@@ -291,6 +284,38 @@ export function SettingsPage() {
           />
         </div>
       </Section>
+    </div>
+  )
+}
+
+function EmergencyStatus() {
+  const { value: appState } = useAppState()
+  const { value: stats } = useStats()
+  const now = useNow(60_000)
+  const tokens = emergencyBalance(appState)
+  const atCap = tokens >= EMERGENCY_CAP
+  const daysToNext = emergencyDaysToNext(currentStreak(stats, now))
+
+  return (
+    <div className="mt-4 flex items-center gap-3">
+      <div className="flex gap-1.5" aria-label={`${tokens} emergency unlocks saved`}>
+        {Array.from({ length: EMERGENCY_CAP }, (_, i) => (
+          <span
+            key={i}
+            className={`h-6 w-6 rounded-full border ${
+              i < tokens ? 'border-accent bg-accent/20 text-accent' : 'border-line text-transparent'
+            } flex items-center justify-center text-xs`}
+          >
+            ★
+          </span>
+        ))}
+      </div>
+      <p className="text-sm text-zinc-500">
+        {tokens} saved
+        {atCap
+          ? ' — vault full'
+          : ` · ${daysToNext} more streak day${daysToNext === 1 ? '' : 's'} to earn the next`}
+      </p>
     </div>
   )
 }

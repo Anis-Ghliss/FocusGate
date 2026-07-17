@@ -24,7 +24,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   cooldownMinutes: 90,
   unlockMinutes: 30,
-  emergency: { enabled: true, perDay: 1 },
+  emergency: { enabled: true },
   quiz: { customBank: '', subjects: ['System design'] },
   ai: { geminiApiKey: '' },
   notifications: true,
@@ -34,7 +34,7 @@ export const DEFAULT_SETTINGS: Settings = {
 export const DEFAULT_STATE: AppState = {
   cooldowns: {},
   unlocks: {},
-  emergency: { date: '', used: 0 },
+  emergency: { tokens: 1, streakAwarded: 0 },
 }
 
 export const DEFAULT_STATS: Stats = {

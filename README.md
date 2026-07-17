@@ -41,7 +41,12 @@ the site unlocked, and only for a configurable window.
   Re-choosing "wait" never restarts a running cooldown.
 - **Unlock sessions**: 15 min / 30 min / 1 h / until-browser-close. Expiry re-blocks *already
   open* tabs of that site via `chrome.alarms`. Until-close unlocks are purged on browser startup.
-- **Emergency unlock**: N per day (default 1), can be disabled.
+- **Emergency unlocks**: an earned, scarce currency rather than a daily allowance. You start with
+  one token; spending it at the gate uses it up permanently, and you bank another for every 3-day
+  productive streak (solving a challenge or completing a cooldown), capped at 3. Loss aversion
+  then discourages casual use. Can be disabled. (Earning/spending logic is pure in
+  `core/sessions.ts` and unit-tested; tokens are awarded in the background worker right after a
+  solve or cooldown is recorded.)
 - **Statistics dashboard**: blocked attempts, challenges solved, average solve time, cooldown
   hours, estimated time saved, emergency unlocks, current/longest streak, 14-day charts.
 - **Settings**: everything above, plus dark/light mode, notifications, JSON import/export.

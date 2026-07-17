@@ -2,16 +2,19 @@ import type { Cooldown, Message, StatusResponse } from '@/types'
 import { matchBlocked } from '@/core/matcher'
 import {
   activeUnlock,
+  awardEmergencyForStreak,
+  canUseEmergency,
   clearUnlock,
   dropSessionUnlocks,
-  emergencyRemaining,
+  emergencyBalance,
   finishedCooldown,
   grantUnlock,
   pruneState,
+  spendEmergency,
   startCooldown,
-  useEmergency,
 } from '@/core/sessions'
 import {
+  currentStreak,
   recordBlocked,
   recordCooldownCompleted,
   recordEmergency,
@@ -142,6 +145,7 @@ async function handleMessage(message: Message): Promise<unknown> {
       // challenge; its completion alarm is now stale.
       await chrome.alarms.clear(ALARM_COOLDOWN + message.pattern)
       await updateStats((s) => recordSolved(s, message.solveTimeMs, now))
+      await awardStreakTokens(now)
       await scheduleUnlockExpiry(message.pattern)
       return { granted: true }
     }
@@ -150,11 +154,11 @@ async function handleMessage(message: Message): Promise<unknown> {
       const settings = await getSettings()
       if (!settings.emergency.enabled) return { granted: false, reason: 'disabled' }
       const state = await getState()
-      if (emergencyRemaining(state, settings.emergency.perDay, now) <= 0) {
+      if (!canUseEmergency(state, settings.emergency.enabled)) {
         return { granted: false, reason: 'exhausted' }
       }
       await updateState((s) =>
-        grantUnlock(useEmergency(s, now), message.pattern, 'emergency', settings.unlockMinutes, now),
+        grantUnlock(spendEmergency(s), message.pattern, 'emergency', settings.unlockMinutes, now),
       )
       await chrome.alarms.clear(ALARM_COOLDOWN + message.pattern)
       await updateStats((s) => recordEmergency(s, now))
@@ -164,10 +168,36 @@ async function handleMessage(message: Message): Promise<unknown> {
   }
 }
 
+/**
+ * Awards emergency tokens for any streak milestone reached by today's
+ * productive activity. Called after a solve or a completed cooldown is
+ * recorded, so the streak reflects today.
+ */
+async function awardStreakTokens(now: number): Promise<void> {
+  const streak = currentStreak(await getStats(), now)
+  let earned = 0
+  await updateState((s) => {
+    const before = emergencyBalance(s)
+    const next = awardEmergencyForStreak(s, streak)
+    earned = emergencyBalance(next) - before
+    return next
+  })
+  if (earned > 0) {
+    const settings = await getSettings()
+    if (settings.notifications) {
+      notify(
+        'Emergency unlock earned',
+        `${streak}-day streak! You've banked an emergency unlock for a rainy day.`,
+      )
+    }
+  }
+}
+
 async function completeCooldown(cd: Cooldown, now: number): Promise<void> {
   const settings = await getSettings()
   await updateState((s) => grantUnlock(s, cd.pattern, 'cooldown', settings.unlockMinutes, now))
   await updateStats((s) => recordCooldownCompleted(s, cd.endsAt - cd.startedAt, now))
+  await awardStreakTokens(now)
   await scheduleUnlockExpiry(cd.pattern)
 }
 
