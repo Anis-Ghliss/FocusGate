@@ -19,7 +19,16 @@ export const reportSolved = (
   targetUrl: string,
   providerId: string,
   solveTimeMs: number,
-) => send<{ granted: boolean }>({ type: 'challenge:solved', pattern, targetUrl, providerId, solveTimeMs })
+  rewardMinutes?: number,
+) =>
+  send<{ granted: boolean }>({
+    type: 'challenge:solved',
+    pattern,
+    targetUrl,
+    providerId,
+    solveTimeMs,
+    ...(rewardMinutes !== undefined ? { rewardMinutes } : {}),
+  })
 
 export const useEmergency = (pattern: string, targetUrl: string) =>
   send<{ granted: boolean; reason?: string }>({ type: 'emergency:use', pattern, targetUrl })

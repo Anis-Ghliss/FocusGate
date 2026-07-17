@@ -81,7 +81,15 @@ export interface StatsSummary {
 export type Message =
   | { type: 'cooldown:start'; pattern: string; targetUrl: string }
   | { type: 'cooldown:finish'; pattern: string }
-  | { type: 'challenge:solved'; pattern: string; targetUrl: string; providerId: string; solveTimeMs: number }
+  | {
+      type: 'challenge:solved'
+      pattern: string
+      targetUrl: string
+      providerId: string
+      solveTimeMs: number
+      /** Provider reward override; falls back to settings.unlockMinutes. */
+      rewardMinutes?: number
+    }
   | { type: 'emergency:use'; pattern: string; targetUrl: string }
   | { type: 'status:query'; url: string }
 

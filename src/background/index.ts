@@ -1,7 +1,6 @@
 import type { Cooldown, Message, StatusResponse } from '@/types'
 import { matchBlocked } from '@/core/matcher'
 import {
-  activeCooldown,
   activeUnlock,
   clearUnlock,
   dropSessionUnlocks,
@@ -137,9 +136,8 @@ async function handleMessage(message: Message): Promise<unknown> {
 
     case 'challenge:solved': {
       const settings = await getSettings()
-      await updateState((s) =>
-        grantUnlock(s, message.pattern, 'challenge', settings.unlockMinutes, now),
-      )
+      const minutes = message.rewardMinutes ?? settings.unlockMinutes
+      await updateState((s) => grantUnlock(s, message.pattern, 'challenge', minutes, now))
       await updateStats((s) => recordSolved(s, message.solveTimeMs, now))
       await scheduleUnlockExpiry(message.pattern)
       return { granted: true }

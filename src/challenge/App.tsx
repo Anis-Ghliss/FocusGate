@@ -1,0 +1,147 @@
+import { useCallback, useEffect, useMemo } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import type { ChallengeProvider } from '@/providers/types'
+import { getProvider, registerDefaults } from '@/providers/registry'
+import { finishCooldown, queryStatus, startCooldown, useEmergency } from '@/lib/messages'
+import { useAppState, useNow, useSettings, useTheme } from '@/hooks/useChromeData'
+import { activeCooldown, emergencyRemaining, finishedCooldown } from '@/core/sessions'
+import { formatDuration } from '@/core/time'
+import { useFlow } from './store'
+import { ChoiceScreen } from './views/ChoiceScreen'
+import { ChallengeScreen } from './views/ChallengeScreen'
+import { CooldownScreen } from './views/CooldownScreen'
+
+registerDefaults()
+
+const params = new URLSearchParams(window.location.search)
+const PATTERN = params.get('pattern') ?? ''
+const TARGET = params.get('target') ?? ''
+
+const fade = {
+  initial: { opacity: 0, y: 8 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -8 },
+  transition: { duration: 0.18, ease: 'easeOut' as const },
+}
+
+export default function App() {
+  const { value: settings, loaded } = useSettings()
+  const { value: appState } = useAppState()
+  const now = useNow()
+  const { step, session, error, setStep, setSession, setError } = useFlow()
+  useTheme(settings.theme)
+
+  const siteName = useMemo(() => PATTERN.replace(/^\*\./, ''), [])
+
+  const goToTarget = useCallback(() => {
+    window.location.href = TARGET
+  }, [])
+
+  // Initial routing: already unlocked → go; cooldown running → countdown.
+  useEffect(() => {
+    if (!loaded || step !== 'loading') return
+    if (!PATTERN || !TARGET) {
+      setStep('choice')
+      return
+    }
+    void queryStatus(TARGET).then((status) => {
+      if (status.unlock) {
+        goToTarget()
+      } else if (status.cooldown) {
+        setStep('cooldown')
+      } else {
+        setStep('choice')
+      }
+    })
+  }, [loaded, step, setStep, goToTarget])
+
+  const cooldown = activeCooldown(appState, PATTERN, now) ?? finishedCooldown(appState, PATTERN, now)
+
+  const handleChooseChallenge = async (provider: ChallengeProvider) => {
+    const session = await provider.start(settings.challenge)
+    setSession(session)
+    setStep('challenge')
+  }
+
+  const handleChooseWait = async () => {
+    await startCooldown(PATTERN, TARGET)
+    setStep('cooldown')
+  }
+
+  const handleEmergency = async () => {
+    const res = await useEmergency(PATTERN, TARGET)
+    if (res.granted) goToTarget()
+    else setError(res.reason === 'exhausted' ? 'No emergency unlocks left today.' : 'Emergency unlock is disabled.')
+  }
+
+  const handleCooldownDone = async () => {
+    const res = await finishCooldown(PATTERN)
+    if (res.granted) goToTarget()
+  }
+
+  const emergencyLeft = settings.emergency.enabled
+    ? emergencyRemaining(appState, settings.emergency.perDay, now)
+    : 0
+
+  return (
+    <div className="flex min-h-screen items-center justify-center p-6">
+      <div className="w-full max-w-xl">
+        <AnimatePresence mode="wait">
+          {step === 'loading' && (
+            <motion.div key="loading" {...fade} className="text-center text-zinc-600">
+              …
+            </motion.div>
+          )}
+
+          {step === 'choice' && (
+            <motion.div key="choice" {...fade}>
+              <ChoiceScreen
+                siteName={siteName}
+                settings={settings}
+                emergencyLeft={emergencyLeft}
+                onChallenge={handleChooseChallenge}
+                onWait={handleChooseWait}
+                onEmergency={handleEmergency}
+                error={error}
+              />
+            </motion.div>
+          )}
+
+          {step === 'challenge' && session && (
+            <motion.div key="challenge" {...fade}>
+              <ChallengeScreen
+                session={session}
+                provider={getProvider(session.providerId)!}
+                settings={settings}
+                pattern={PATTERN}
+                target={TARGET}
+                onSolved={goToTarget}
+                onBack={() => setStep('choice')}
+                onRetry={async () => {
+                  const provider = getProvider(session.providerId)!
+                  setSession(await provider.start(settings.challenge))
+                }}
+              />
+            </motion.div>
+          )}
+
+          {step === 'cooldown' && cooldown && (
+            <motion.div key="cooldown" {...fade}>
+              <CooldownScreen
+                cooldown={cooldown}
+                now={now}
+                siteName={siteName}
+                unlockLabel={
+                  settings.unlockMinutes > 0
+                    ? formatDuration(settings.unlockMinutes * 60_000)
+                    : 'until the browser closes'
+                }
+                onDone={handleCooldownDone}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
+  )
+}

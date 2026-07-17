@@ -1,0 +1,52 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    @apply antialiased;
+  }
+  body {
+    @apply bg-surface font-sans text-zinc-200 selection:bg-accent/20;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  html.light body {
+    @apply bg-zinc-50 text-zinc-800;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-line bg-surface-raised;
+  }
+  html.light .card {
+    @apply border-zinc-200 bg-white shadow-sm;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium
+      transition-colors duration-150 focus-visible:outline focus-visible:outline-2
+      focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-primary {
+    @apply btn bg-accent text-zinc-950 hover:bg-emerald-300;
+  }
+  .btn-secondary {
+    @apply btn border border-line bg-surface-overlay text-zinc-200 hover:border-zinc-600;
+  }
+  html.light .btn-secondary {
+    @apply border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400;
+  }
+  .btn-ghost {
+    @apply btn text-zinc-400 hover:bg-surface-overlay hover:text-zinc-200;
+  }
+  .input {
+    @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-zinc-200
+      placeholder:text-zinc-600 focus:border-accent focus:outline-none;
+  }
+  html.light .input {
+    @apply border-zinc-300 bg-white text-zinc-800;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-medium uppercase tracking-wider text-zinc-500;
+  }
+}
