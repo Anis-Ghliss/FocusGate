@@ -1,13 +1,15 @@
 import type { Settings } from '@/types'
 import type { ChallengeProvider } from '@/providers/types'
 import { allProviders } from '@/providers/registry'
-import { formatDuration } from '@/core/time'
+import { formatCountdown, formatDuration } from '@/core/time'
 
 interface Props {
   siteName: string
   settings: Settings
   emergencyLeft: number
   error: string | null
+  /** Set when a cooldown is already running: remaining ms. */
+  cooldownRemaining: number | null
   onChallenge: (provider: ChallengeProvider) => void
   onWait: () => void
   onEmergency: () => void
@@ -18,6 +20,7 @@ export function ChoiceScreen({
   settings,
   emergencyLeft,
   error,
+  cooldownRemaining,
   onChallenge,
   onWait,
   onEmergency,
@@ -60,13 +63,19 @@ export function ChoiceScreen({
           <div>
             <p className="font-medium text-zinc-100">
               <span className="mr-2 text-zinc-500">◔</span>
-              I&rsquo;ll wait
+              {cooldownRemaining !== null ? 'Keep waiting' : 'I’ll wait'}
             </p>
             <p className="mt-1 text-sm text-zinc-500">
-              Start a {formatDuration(settings.cooldownMinutes * 60_000)} cooldown. It keeps
-              counting even if you close the browser.
+              {cooldownRemaining !== null
+                ? 'Your cooldown is still running — solving a challenge unlocks right away instead.'
+                : `Start a ${formatDuration(settings.cooldownMinutes * 60_000)} cooldown. It keeps counting even if you close the browser.`}
             </p>
           </div>
+          {cooldownRemaining !== null && (
+            <span className="shrink-0 font-mono text-sm tabular-nums text-zinc-400">
+              {formatCountdown(cooldownRemaining)}
+            </span>
+          )}
         </button>
       </div>
 

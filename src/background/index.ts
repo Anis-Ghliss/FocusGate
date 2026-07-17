@@ -138,6 +138,9 @@ async function handleMessage(message: Message): Promise<unknown> {
       const settings = await getSettings()
       const minutes = message.rewardMinutes ?? settings.unlockMinutes
       await updateState((s) => grantUnlock(s, message.pattern, 'challenge', minutes, now))
+      // A cooldown may have been running when the user switched to a
+      // challenge; its completion alarm is now stale.
+      await chrome.alarms.clear(ALARM_COOLDOWN + message.pattern)
       await updateStats((s) => recordSolved(s, message.solveTimeMs, now))
       await scheduleUnlockExpiry(message.pattern)
       return { granted: true }
@@ -153,6 +156,7 @@ async function handleMessage(message: Message): Promise<unknown> {
       await updateState((s) =>
         grantUnlock(useEmergency(s, now), message.pattern, 'emergency', settings.unlockMinutes, now),
       )
+      await chrome.alarms.clear(ALARM_COOLDOWN + message.pattern)
       await updateStats((s) => recordEmergency(s, now))
       await scheduleUnlockExpiry(message.pattern)
       return { granted: true }
@@ -186,6 +190,10 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 async function handleAlarm(name: string): Promise<void> {
   if (name.startsWith(ALARM_COOLDOWN)) {
     const pattern = name.slice(ALARM_COOLDOWN.length)
+    // The cooldown may have been superseded by a solved challenge or an
+    // emergency unlock; only announce it if the record still exists.
+    const state = await getState()
+    if (!state.cooldowns[pattern]) return
     const settings = await getSettings()
     if (settings.notifications) {
       notify(

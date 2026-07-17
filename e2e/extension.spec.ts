@@ -99,6 +99,26 @@ test('choosing "I\'ll wait" starts a persistent cooldown', async () => {
   await second.close()
 })
 
+test('user can switch from waiting to a challenge and back', async () => {
+  // The cooldown from the previous test is still running.
+  const page = await context.newPage()
+  await page.goto(SITE, { waitUntil: 'commit' }).catch(() => {})
+  await expect(page).toHaveURL(/challenge\.html/)
+  await expect(page.getByText(/Waiting for localhost/)).toBeVisible()
+
+  await page.getByText(/solve a challenge instead/).click()
+  await expect(page.getByText('Stop.')).toBeVisible()
+  await expect(page.getByText('Keep waiting')).toBeVisible() // countdown still running
+
+  // Start the quiz, then bail out — the cooldown must be unaffected.
+  await page.getByText('Quick quiz').click()
+  await expect(page.getByText('Submit answers')).toBeVisible()
+  await page.getByText('← Back').click()
+  await page.getByText('Keep waiting').click()
+  await expect(page.getByText(/Waiting for localhost/)).toBeVisible()
+  await page.close()
+})
+
 test('emergency unlock grants access and expires the daily budget', async () => {
   const page = await context.newPage()
   await page.goto(SITE, { waitUntil: 'commit' }).catch(() => {})

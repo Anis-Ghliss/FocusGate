@@ -55,7 +55,8 @@ export default function App() {
     })
   }, [loaded, step, setStep, goToTarget])
 
-  const cooldown = activeCooldown(appState, PATTERN, now) ?? finishedCooldown(appState, PATTERN, now)
+  const running = activeCooldown(appState, PATTERN, now)
+  const cooldown = running ?? finishedCooldown(appState, PATTERN, now)
 
   const handleChooseChallenge = async (provider: ChallengeProvider) => {
     const session = await provider.start(settings.challenge)
@@ -99,6 +100,7 @@ export default function App() {
                 siteName={siteName}
                 settings={settings}
                 emergencyLeft={emergencyLeft}
+                cooldownRemaining={running ? running.endsAt - now : null}
                 onChallenge={handleChooseChallenge}
                 onWait={handleChooseWait}
                 onEmergency={handleEmergency}
@@ -137,6 +139,7 @@ export default function App() {
                     : 'until the browser closes'
                 }
                 onDone={handleCooldownDone}
+                onSolveInstead={() => setStep('choice')}
               />
             </motion.div>
           )}
