@@ -471,12 +471,12 @@ function Toggle({
         role="switch"
         aria-checked={checked}
         onClick={() => onChange(!checked)}
-        className={`relative h-6 w-10 rounded-full transition-colors ${
-          checked ? 'bg-accent' : 'bg-surface-overlay border border-line'
+        className={`flex h-6 w-10 items-center rounded-full border px-0.5 transition-colors ${
+          checked ? 'border-accent bg-accent' : 'border-line bg-surface-overlay'
         }`}
       >
         <span
-          className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+          className={`h-[18px] w-[18px] shrink-0 rounded-full bg-white shadow transition-transform ${
             checked ? 'translate-x-4' : 'translate-x-0'
           }`}
         />
