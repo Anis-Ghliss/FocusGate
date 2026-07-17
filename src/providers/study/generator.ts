@@ -18,6 +18,8 @@ export function buildStudyPrompt(
     `- ${openCount} open-ended questions ("kind": "open"): require a short free-text answer. Include "keyPoints" (3-5 things a good answer covers) and a concise "modelAnswer".`,
     '- At least one question of either kind must be set in a realistic "scenario" (a concrete situation the learner must reason about).',
     'Rules:',
+    '- When a question has a "scenario", the scenario holds ALL the context, and "prompt" must be ONE short, direct question that does NOT restate or paraphrase the scenario.',
+    '- Without a "scenario", the prompt stands alone.',
     '- Each question targets a DIFFERENT subtopic; make the set genuinely diverse.',
     '- Questions must be answerable without external material.',
     avoid.length > 0

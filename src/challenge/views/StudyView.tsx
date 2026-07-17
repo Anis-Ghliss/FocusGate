@@ -117,8 +117,11 @@ export function StudyView({ session, settings, busy, onSubmit, onRetry }: Props)
       </div>
 
       {question.scenario && (
-        <div className="mb-4 rounded-lg border-l-2 border-accent/60 bg-surface p-4 text-sm text-zinc-300">
-          {question.scenario}
+        <div className="mb-4 rounded-lg border-l-2 border-accent/60 bg-surface p-4">
+          <p className="mb-1 text-[10px] font-medium uppercase tracking-widest text-zinc-500">
+            Scenario
+          </p>
+          <p className="text-sm text-zinc-300">{question.scenario}</p>
         </div>
       )}
       <p className="font-medium text-zinc-100">{question.prompt}</p>
