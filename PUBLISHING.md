@@ -84,9 +84,9 @@ Dark-mode-first, minimal, and fast.
 
 | Asset | Spec | Required? | Notes |
 |---|---|---|---|
-| Store icon | **128×128 PNG** | Yes | `dist/icons/icon128.png` exists and qualifies. A hand-designed icon is nicer but optional. |
+| Store icon | **128×128 PNG** | Yes | Use **`assets/store/store-icon-128.png`** (generated from `assets/icon.svg`). |
 | Screenshots | **1280×800 or 640×400**, PNG/JPEG, 24-bit no alpha | **Yes, ≥1 (up to 5)** | See shot list below. |
-| Small promo tile | **440×280** PNG/JPEG | Optional | Improves discoverability. |
+| Small promo tile | **440×280** PNG/JPEG | Optional | Ready-made: **`assets/store/promo-440x280.png`**. |
 | Marquee promo tile | **1400×560** PNG/JPEG | Optional | Only if featured. |
 
 **Recommended screenshots to capture** (load the unpacked extension, hit a blocked site):
@@ -205,7 +205,7 @@ https://<where-you-hosted-PRIVACY_POLICY.md>
 ## 7. Nice-to-haves before a public launch (not blockers)
 
 - **LICENSE** — none exists; add one (MIT is typical) before making the repo public.
-- **Polished 128px icon** — the current one is generated and minimal.
+- **Logo** — the brand mark (a checkpoint barrier) lives in `assets/*.svg`; edit those and run `npm run icons` to regenerate every PNG size.
 - **Reconsider the bring-your-own-Gemini-key flow** — study sessions need the user's own key. It degrades gracefully (card disabled with a hint), but it's an adoption drop-off worth a deliberate decision. LeetCode + cooldown work with no key.
 - **Cross-browser** — Chrome/Chromium only today. Edge would likely accept the same package; Firefox/Safari need porting (on the roadmap).
 

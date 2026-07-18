@@ -1,0 +1,29 @@
+<svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+  <!-- FocusGate app mark: a gate bar dropping through a focus ring. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#34d399" />
+      <stop offset="1" stop-color="#059669" />
+    </linearGradient>
+    <radialGradient id="glow" cx="40" cy="30" r="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".26" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
+    <filter id="sh" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#064e3b" flood-opacity=".35" />
+    </filter>
+  </defs>
+
+  <rect width="128" height="128" rx="30" fill="url(#tile)" />
+  <rect width="128" height="128" rx="30" fill="url(#glow)" />
+
+  <g filter="url(#sh)">
+    <!-- boom barrier: base, post, raised striped arm, pivot -->
+    <rect x="26" y="99" width="30" height="10" rx="5" fill="#ffffff" />
+    <rect x="34.5" y="50" width="13" height="52" rx="6.5" fill="#ffffff" />
+    <rect x="41" y="44" width="60" height="13" rx="6.5" fill="#ffffff"
+      transform="rotate(-16 41 50.5)" />
+    <circle cx="41" cy="50.5" r="10.5" fill="#ffffff" />
+    <circle cx="41" cy="50.5" r="4" fill="#10b981" />
+  </g>
+</svg>

@@ -1,4 +1,4 @@
-# FocusGate
+<img src="assets/wordmark.svg" alt="FocusGate" width="360" />
 
 A Chrome extension (Manifest V3) that adds **productive friction** before distracting websites.
 When you try to open YouTube, Reddit, X, etc., you never reach the site directly — you land on a

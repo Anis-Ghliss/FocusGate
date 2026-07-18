@@ -1,0 +1,43 @@
+<svg viewBox="0 0 440 280" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#34d399" />
+      <stop offset="1" stop-color="#059669" />
+    </linearGradient>
+    <radialGradient id="glow" cx="40" cy="30" r="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".26" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="bgglow" cx="220" cy="96" r="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#10241d" />
+      <stop offset="1" stop-color="#09090b" />
+    </radialGradient>
+  </defs>
+
+  <rect width="440" height="280" fill="#09090b" />
+  <rect width="440" height="280" fill="url(#bgglow)" />
+
+  <!-- app mark, centred at the top -->
+  <g transform="translate(176 44) scale(0.69)">
+    <rect width="128" height="128" rx="30" fill="url(#tile)" />
+    <rect width="128" height="128" rx="30" fill="url(#glow)" />
+    <rect x="26" y="99" width="30" height="10" rx="5" fill="#ffffff" />
+    <rect x="34.5" y="50" width="13" height="52" rx="6.5" fill="#ffffff" />
+    <rect x="41" y="44" width="60" height="13" rx="6.5" fill="#ffffff"
+      transform="rotate(-16 41 50.5)" />
+    <circle cx="41" cy="50.5" r="10.5" fill="#ffffff" />
+    <circle cx="41" cy="50.5" r="4" fill="#10b981" />
+  </g>
+
+  <text x="220" y="196" text-anchor="middle"
+    font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="40"
+    font-weight="700" letter-spacing="-1">
+    <tspan fill="#f4f4f5">Focus</tspan><tspan fill="#34d399">Gate</tspan>
+  </text>
+
+  <text x="220" y="228" text-anchor="middle"
+    font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16"
+    font-weight="400" fill="#a1a1aa" letter-spacing="0.2">
+    Friction before the doomscroll
+  </text>
+</svg>
